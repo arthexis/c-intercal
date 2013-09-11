@@ -2687,7 +2687,7 @@ self-reinstatement.
 
 The first time a self-abstaining statement is encountered, it is
 executed as normal, but the statement is then abstained from and
-therefore will not run in future.  Likewise, the first time
+therefore will not run in future.  Likewise, the first time a
 self-reinstating statement is encountered, it is not executed (as is
 normal for an abstained statement), but then becomes reinstated and will
 run in future.  In each of these cases, the @code{ONCE} effectively
