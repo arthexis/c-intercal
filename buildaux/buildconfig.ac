@@ -5,7 +5,7 @@ dnl Yes, that is a valid email address. If your mailer doesn't support nested
 dnl comments, then get a better mailer.
 AC_INIT([C-INTERCAL],[0.29],[[ais523(with a (comment))@nethack4.org]],[intercal])
 AC_CONFIG_SRCDIR([../src/oil.h])
-AC_CONFIG_HEADER([bconfig.h:../buildaux/bconfigh.in])
+AC_CONFIG_HEADERS([bconfig.h:../buildaux/bconfigh.in])
 AC_CONFIG_AUX_DIR([.])
 
 dnl Checks for programs.
@@ -33,8 +33,6 @@ AC_C_VOLATILE
 AC_CHECK_SIZEOF([long long int],[0])
 AC_CHECK_SIZEOF([_Bool],[0])
 AC_HEADER_TIME
-AC_EXEEXT
-AC_OBJEXT
 AC_SYS_INTERPRETER
 AC_TYPE_SIGNAL
 AC_TYPE_SIZE_T
