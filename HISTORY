@@ -3,19 +3,30 @@ to generate release announcements, see NEWS.
 
 == Repository head ==
 
-1.  Some potential undefined behaviour (which happens to do the right
-    thing on every compiler tested) related to the -g option has been
-    fixed. (Thanks to Michael Tautschnig for reporting the bug.)
+=== Changes by Eric S. Raymond ===
+
+1.  Typo and formatting fixes to THEORY.txt.
+
+=== Changes by Mark J. Reed, Alex Smith ===
 
 2.  Build system fixes required by recent versions of autoconf, which is
     in randomness and ugliness and propensity to mutate a perfect match
     for INTERCAL.
 
+=== Changes by Alex Smith ===
+
+3.  Some potential undefined behaviour (which happens to do the right
+    thing on every compiler tested) related to the -g option has been
+    fixed. (Thanks to Michael Tautschnig for reporting the bug.)
+
+4.  Document how the build system works.  (That is, how everything fits
+    together, as opposed to the individual files.)
+
 == Release 0.29 (by Alex Smith, Eric S. Raymond) 29 Nov 2010 ==
 
 === Changes by Eric S. Raymond ===
 
-1.  There is now a compiler regression-test suite, invoked through the test 
+1.  There is now a compiler regression-test suite, invoked through the test
     production in the pit makefile.
 
 2.  There are two new compiler error messages, E990 and E994.

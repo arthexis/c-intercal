@@ -1,7 +1,10 @@
 This directory contains the documentation (such as it is) for INTERCAL.
 
-READ.ME
+READ.ME:
 	This file.
+
+Makefile:
+    Machine-readable rules for building the documentation.
 
 intercal.mm:
 	Masters for the INTERCAL manual (needs pic to render illos)
@@ -12,11 +15,27 @@ ick.txi:
 	Master for the Revamped reference manual, a newer manual
 	independent of the old one.
 
-THEORY.txt
+THEORY.txt:
 	Implementation notes on the C-INTERCAL implementation.
 
-chip.spec:
+build-process.txt:
+    Notes on how the C-INTERCAL build process works.
+
+chipspec.txt:
 	Christian Brunschen's spec sheet for the INTERCAL chip.
+
+RFC-DRAFT.roff:
+    A draft of an INTERCAL-related RFC by Eric S. Raymond.
+
+ick.1:
+convickt.1:
+    Man pages for ick and convickt.
+
+fdl-1-2.txi:
+    License for the Revamped Manual.
+
+fixtoc.pl, fix83.pl, ickstyle.css, tidy.cfg:
+    Helper files used to build the HTML version of the Revamped Manual.
 
 Note 1: The TeX version we formerly distributed has been dropped.  The
 combination of groff and pic does an effective job of rendering the
