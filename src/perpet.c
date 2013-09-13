@@ -217,7 +217,7 @@ static int myfgetc(FILE* in)
   return (int)c;
 }
 
-static RETSIGTYPE abend(int signim)
+static void abend(int signim)
 {
   /*@-noeffect@*/ (void) signim; /*@=noeffect@*/
   ick_lose(IE778, iyylineno, (const char *)NULL);

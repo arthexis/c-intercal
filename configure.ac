@@ -55,7 +55,6 @@ AC_CHECK_SIZEOF([long long int],[0])
 AC_CHECK_SIZEOF([sig_atomic_t],[0],[[#include <signal.h>]])
 AC_HEADER_TIME
 AC_SYS_INTERPRETER
-AC_TYPE_SIGNAL
 AC_TYPE_SIZE_T
 AC_TYPE_UINT16_T
 AC_TYPE_UINT32_T
@@ -137,7 +136,7 @@ AC_SUBST(PACKAGE_VERSION)
 AC_SUBST(INCLUDE_HIDDEN_FROM_AUTOMAKE)
 
 AC_CONFIG_FILES([Makefile:buildaux/Makefile.in coopt.sh:src/cooptsh.in host.mak:buildaux/hostmak.in abcess.h:src/abcessh.in])
-AC_OUTPUT()
+AC_OUTPUT
 # After the output, chmod coopt.sh to be executable.
 chmod a+x coopt.sh
 
