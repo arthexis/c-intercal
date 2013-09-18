@@ -192,7 +192,7 @@ check-am: ick$(EXEEXT)
 	chmod u+w $(top_srcdir)/pit
 	chmod u+w $(top_srcdir)/pit/lib
 	chmod u+w $(top_srcdir)/pit/tests
-	make -f $(top_srcdir)/pit/Makefile ICK="./ick$(EXEEXT) -b" PIT=$(top_srcdir)/pit test
+	make -f $(top_srcdir)/pit/Makefile ICKENV="" ICK="./ick$(EXEEXT)" ICKOPTS="-b" PIT=$(top_srcdir)/pit test
 
 # Run the fuzztest
 fuzz: ick$(EXEEXT) src/idiotism.oil $(top_srcdir)/etc/interfuzz.pl

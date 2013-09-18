@@ -3,7 +3,9 @@
 #
 # Type 'make' to test-compile the pit programs and run a regression check
 
-ICK = ICKINCLUDEDIR=../src ICKCSKELDIR=../src ICKSYSDIR=lib ICKLIBDIR=.. ../ick -b
+ICKENV = ICKINCLUDEDIR=../src ICKCSKELDIR=../src ICKSYSDIR=lib ICKLIBDIR=..
+ICK = ../ick
+ICKOPTS = -b
 PIT = .
 
 BASE2SOURCES = \
@@ -83,23 +85,23 @@ TARGETS = $(BASE2SOURCES:.i=) \
 
 .SUFFIXES:	.i .3i .4i .5i .6i .7i
 
-.i:
-	$(ICK) $<
+%: %.i $(ICK)
+	$(ICKENV) $(ICK) $(ICKOPTS) $<
 
-.3i:
-	$(ICK) $<
+%: %.3i $(ICK)
+	$(ICKENV) $(ICK) $(ICKOPTS) $<
 
-.4i:
-	$(ICK) $<
+%: %.4i $(ICK)
+	$(ICKENV) $(ICK) $(ICKOPTS) $<
 
-.5i:
-	$(ICK) $<
+%: %.5i $(ICK)
+	$(ICKENV) $(ICK) $(ICKOPTS) $<
 
-.6i:
-	$(ICK) $<
+%: %.6i $(ICK)
+	$(ICKENV) $(ICK) $(ICKOPTS) $<
 
-.7i:
-	$(ICK) $<
+%: %.7i $(ICK)
+	$(ICKENV) $(ICK) $(ICKOPTS) $<
 
 # For instructions on test conventions, see the header comment of regresscheck
 test: $(TARGETS)
@@ -138,18 +140,18 @@ test: $(TARGETS)
 
 
 # Some tests need options to compile extensions; some test extensions.
-$(PIT)/beer: $(PIT)/beer.i
-	$(ICK) -F $(PIT)/beer.i
-$(PIT)/pass: $(PIT)/pass.i
-	$(ICK) -m $(PIT)/pass.i
-$(PIT)/tests/compucome: $(PIT)/tests/compucome.i
-	$(ICK) -m $(PIT)/tests/compucome.i
-$(PIT)/tests/permute: $(PIT)/tests/permute.i
-	$(ICK) -m $(PIT)/tests/permute.i
-$(PIT)/tests/testcreate: $(PIT)/tests/testcreate.i
-	$(ICK) -a $(PIT)/tests/testcreate.i
-$(PIT)/tests/whileadd: $(PIT)/tests/whileadd.i
-	$(ICK) -m $(PIT)/tests/whileadd.i
+$(PIT)/beer: $(PIT)/beer.i $(ICK)
+	$(ICKENV) $(ICK) -F $(ICKOPTS) $(PIT)/beer.i
+$(PIT)/pass: $(PIT)/pass.i $(ICK)
+	$(ICKENV) $(ICK) -m $(ICKOPTS) $(PIT)/pass.i
+$(PIT)/tests/compucome: $(PIT)/tests/compucome.i $(ICK)
+	$(ICKENV) $(ICK) -m $(ICKOPTS) $(PIT)/tests/compucome.i
+$(PIT)/tests/permute: $(PIT)/tests/permute.i $(ICK)
+	$(ICKENV) $(ICK) -m $(ICKOPTS) $(PIT)/tests/permute.i
+$(PIT)/tests/testcreate: $(PIT)/tests/testcreate.i $(ICK)
+	$(ICKENV) $(ICK) -a $(ICKOPTS) $(PIT)/tests/testcreate.i
+$(PIT)/tests/whileadd: $(PIT)/tests/whileadd.i $(ICK)
+	$(ICKENV) $(ICK) -m $(ICKOPTS) $(PIT)/tests/whileadd.i
 
 lines:
 	wc -l $(SOURCES)
