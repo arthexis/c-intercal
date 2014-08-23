@@ -1,5 +1,5 @@
 = INTERCAL IMPLEMENTOR'S NOTES =
-Eric S. Raymond <esr@thyrsus.com> & Alex Smith <ais523(hello(spambots)))@nethack4.org>
+Eric S. Raymond <esr@thyrsus.com> & Alex Smith <ais523(hello(spambots)\))@nethack4.org>
 
 The C-INTERCAL compiler has a very conventional implementation using YACC and
 LEX (latterly, bison and flex).  It generates C, which is then passed to your C
