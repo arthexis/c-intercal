@@ -2104,10 +2104,10 @@ YOU MUST HAVE ME CONFUSED WITH SOME OTHER COMPILER
 @end quotation
 
 This error occurs just before compile-time if a file is encountered on
-the command line that @cic{} doesn't recognise.  (If this error
-occurs due to a @samp{.a}, @samp{.b98}, @samp{.c}, or @samp{.c99},
-then you forgot to enable the external calls system using @option{-e}
-(@pxref{-e}).)
+the command line that @cic{} doesn't recognise.  (If this error occurs
+due to a @samp{.a}, @samp{.b98}, @samp{.c}, @samp{.c99}, or
+@samp{.c11} file, then you forgot to enable the external calls system
+using @option{-e} (@pxref{-e}).)
 
 @ieanchor E999
 @cindex skeleton file, errors
@@ -5852,7 +5852,9 @@ for instance.
 @cindex libraries, external calls
 @cindex external calls, libraries
 @cindex C99
+@cindex C11
 @cindex external calls, C99
+@cindex external calls, C11
 
 @portability{no, version 0.29+, no, no}
 
@@ -5867,6 +5869,7 @@ that it causes the file with that extension to be preprocessed as C99
 (the more modern version of the C standard, the older C89 is more
 common), and that all C files involved will be compiled and linked as
 C99. (This corresponds to @option{-std=c99} in @command{gcc}.)
+Likewise, the @samp{.c11} extension can be used to indicate C11.
 
 The @samp{.a} extension indicates that an object-code library should
 be linked in to the final program.  This is most commonly used to link

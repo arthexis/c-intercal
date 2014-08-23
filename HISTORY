@@ -30,6 +30,11 @@ to generate release announcements, see NEWS.
     necessarily be the same version of the compiler and might not
     contain the same bugfixes.
 
+6.  C-INTERCAL now understands C11 in the external calls system, the
+    same way that it understands C89 and C99. This gives us a gap of
+    (2011-1972 = 39) years between languages standards simultaneously
+    supported by the same compiler. Anyone know if this is a record?
+
 == Release 0.29 (by Alex Smith, Eric S. Raymond) 29 Nov 2010 ==
 
 === Changes by Eric S. Raymond ===

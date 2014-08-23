@@ -1606,7 +1606,7 @@ static void prelink(int argc, char *argv[], int oldoptind,
   char* buf2ptr;
   long remspace;
   const char* tempfn="ickectmp.c";
-  int needc99=0;
+  int needc=89;
 #if __DJGPP__
   /* Look for a temp directory, as above. */
   if(isenv("TMP")) tempfn="/dev/env/TMP/ickectmp.c";
@@ -1628,16 +1628,19 @@ static void prelink(int argc, char *argv[], int oldoptind,
      executable. */
   for(optind=oldoptind; optind < argc; optind++)
   {
+    int thisneedc = argv[optind][strlen(argv[optind])+2]=='9'?99:
+      argv[optind][strlen(argv[optind])+2]=='1'?11:89;
+    if(needc==89 || thisneedc==11)
+      needc=thisneedc;
     (void) ick_snprintf_or_die(buffer, sizeof buffer,
 			       "%s --std=c%d -E -DICK_HAVE_STDINT_H=%d "
 			       "-I%s -I%s -I%s/../include "
 			       "-x c %s.c%c%c > %s.cio",
-			       compiler, argv[optind][strlen(argv[optind])+2]=='9'?99:89,
+			       compiler, thisneedc,
 			       ICK_HAVE_STDINT_H+1-1,
 			       includedir, path, path, argv[optind],
-			       argv[optind][strlen(argv[optind])+2]=='9'?
-			       (needc99=1),'9':' ',
-			       argv[optind][strlen(argv[optind])+2]=='9'?'9':' ',
+                               thisneedc==99?'9':thisneedc==11?'1':' ',
+                               thisneedc==99?'9':thisneedc==11?'1':' ',
 			       argv[optind]);
     if(*(argv[optind]) && /* there is some file to compile */
        (argv[optind][strlen(argv[optind])+2]=='\0' /* a .c or .i file */
@@ -1746,7 +1749,7 @@ static void prelink(int argc, char *argv[], int oldoptind,
 #endif
 			     "-DICK_HAVE_STDINT_H=%d -x c --std=c%d %s", compiler, libdir,
 			     path, path, argv[oldoptind], cdebug?" -g":"", ICK_HAVE_STDINT_H+1==2?1:0,
-			     needc99?99:89,tempfn);
+			     needc,tempfn);
   remspace = (long)(sizeof buffer - strlen(buffer) - 1);
   for(optind=oldoptind; optind < argc; optind++)
   {
@@ -1912,7 +1915,7 @@ int main(int argc, char *argv[])
 
       /* Beginning of block that figures out file type from extension. */
       if(useickec && (!strcmp(chp,"c") || !strcmp(chp,"cio") ||
-		      !strcmp(chp,"c99"))) /* AIS */
+		      !strcmp(chp,"c99") || !strcmp(chp,"c11"))) /* AIS */
       {
 	if(firstfile != false) /* need exactly 1 INTERCAL file */
 	  ick_lose(IE998, 1, (const char *)NULL);
