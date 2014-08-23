@@ -543,7 +543,7 @@ DJGPP development kit (@samp{v2/djdev203.zip}) --- needed for all
 DJGPP compiles
 
 @item
-CS's DPMI Provider (@samp{v2misc/csdmpi7b.zip}) --- you need some DPMI
+CS's DPMI Provider (@samp{v2misc/csdpmi7b.zip}) --- you need some DPMI
 provider to run @cic{} on a plain DOS system, although this is not
 needed on systems such as Microsoft Windows' emulation of DOS which
 already include a DPMI provider
@@ -1808,6 +1808,7 @@ have to figure out a different way of storing them.
 @quotation
 BETTER LATE THAN NEVER
 @end quotation
+
 Oops!  The compiler just noticed that it had a buffer overflow.
 (Normally programs catch buffer overflows before they happen;
 @cic{} catches them just afterwards instead.)  This only happens
@@ -2541,7 +2542,7 @@ constructs that actually need their own notation.
 @portability{yes, all versions, all versions, all versions}
 
 The first part of an @ical{} statement is a line label that specifies
-what its line number is.  This is optional; it's allowed to have a
+what its line number is.  This is optional; it's legal to have a
 statement without a line number, although that prevents other commands
 referring to it by number.  Line numbers must be constants, and unique
 within the program.  However, they do not have to be in order; unlike
@@ -3716,7 +3717,7 @@ next.
 
 Character-based output uses a similar model, but conceptually the
 output device moves on the inside of the tape, rather than on the
-outside.  Therefore, the character is that is actually output is the
+outside.  Therefore, the character that is actually output is the
 bit-reversal of the difference between the last character output
 before it was bit-reversed and the number found in the array
 (subtracting in that order, and adding 256 if the result is
@@ -3917,7 +3918,7 @@ Descriptions of the libraries follow it.
 * floatlib::          Floating-point library
 @end menu
 
-@multitable @columnfractions .1 .1 .1 .6
+@multitable @columnfractions .1 .1 .15 .55
 @headitem From @tab To @tab Versions @tab Description
 @item (1000) @tab (1999) @tab All @tab
 Basic System Library
@@ -4286,7 +4287,7 @@ The original multithreading implementation worked by giving a new
 meaning to what was previously an error condition.  If in a
 multithreaded program (a program is marked as multithreaded using
 options to a compiler) two or more @code{COME FROM}s or @code{NEXT
-FROM}s (or a mixture of the these) attempt to steal control
+FROM}s (or a mixture of these) attempt to steal control
 simultaneously, the original thread splits into multiple threads, one
 for each of the commands trying to take control, and a different
 command gains control of the program in each case.
@@ -4654,11 +4655,11 @@ measured in bytes rather than megabytes.  (It is named after the first
 microcontroller for which code was successfully generated, and which
 influenced the choices of commands, the PIC16F628 manufactured by
 Microchip, and is most likely to be portable to other microcontrollers
-in the same range.)  @cic{} only compilers as far as C code when
+in the same range.)  @cic{} only compiles as far as C code when
 producing PIC-INTERCAL; it is up to the user to find the appropriate
 cross-compiler to translate this C into the relevant dialect of
 machine code.  (Two header files in the distribution,
-@file{src/pick1.h} and @file{src/pick2.h}, don't have any affect on
+@file{src/pick1.h} and @file{src/pick2.h}, don't have any effect on
 the compiler but are referenced by the generated code, and the intent
 is for the user to change them to suit the behaviour of the PIC
 compiler used, because these are not as standardised as C compilers
@@ -4900,7 +4901,8 @@ use @command{ick} as the compiler as normal, but specify both the
 @ical{} and non-@ical{} source files on the command line, and use the
 @option{-e} command-line option.  @command{ick} will invoke other
 compilers as necessary, after modifying the source files accordingly.
-At present, external calls are only supported to and from C.
+At present, external calls are only supported to and from C and
+Funge-98.
 
 In each case, it will be the @ical{} program that is invoked first.
 (This means that it is impossible to link together more than one
@@ -5196,11 +5198,11 @@ If the resulting @code{NEXT} stack entry is @code{RESUME}d to, the
 program will continue after the @code{ick_next} as if via @code{setjmp},
 with all the usual restrictions that that entails; if the resulting
 @code{NEXT} stack entry is forgotten, then the @code{ick_next} call will
-never return.  (Notice the 'as if via setjmp' condition allows you to
+never return.  (Note that the 'as if via setjmp' condition allows you to
 preserve the vales of @code{auto} and @code{alloca}-allocated storage as
 long as its value has not changed since the @code{ick_next} was called,
 which is a significantly more lenient condition than that normally
-imposed on such variables (@pxref{External Calls and auto}).
+imposed on such variables (@pxref{External Calls and auto}).)
 
 @node ick_resume
 @subsection ick_resume
@@ -5568,7 +5570,7 @@ At present, only the cfunge Funge-98 interpreter
 (@uref{https://launchpad.net/cfunge/+index}) can be converted into a
 library suitable for use by @cic{}; also, doing this is only supported
 on POSIX systems (although if someone gets it to work on DOS/Windows,
-the author of this manual would be interested to hear about it.)
+the author of this manual would be interested to hear about it).
 Also, a source-code distribution (rather than a binary distribution)
 is needed.  One way to obtain the latest cfunge sources is via the bzr
 version-control system, using the following command (correct as of the
@@ -5906,10 +5908,10 @@ assign unique numbers to things that need them, and to keep track of
 which functions need to be checked for line labels and for @code{COME
 FROM}s and @code{NEXT FROM}s.  The resulting file will have the
 extension @samp{.cio}; it is almost human-readable, especially if you
-run it through a C code indenter, and consists of C code (or code in
-whatever language is being linked to the @ical{} code, but so far only
-C is accepted) and instructions to @command{gcc}.  The @samp{.cio}
-file will be left behind for you to look at, if you like.
+run it through a C code indenter, and consists of C code (which might
+be a thin wrapper around some other language) and instructions to
+@command{gcc}.  The @samp{.cio} file will be left behind for you to
+look at, if you like.
 
 Once the @samp{.cio} files have been produced, @command{gcc} is used
 to compile all the @samp{.cio} files and link them together into an
@@ -6080,7 +6082,7 @@ and is responsible for the origin of many of the features added in
 more recent versions of @cic{}.  Generally speaking, a @clcic{}
 program that uses its advanced features is unlikely to run on @cic{},
 or vice versa, whatever you do (apart from completely rewriting the
-more advanced parts of the program.)
+more advanced parts of the program).
 
 However, there are certain steps that can be taken to transfer less
 advanced programs from one compiler to the other.  First, translate
@@ -6600,15 +6602,15 @@ The exact meaning of this will be explained later.
 A reference number, which must be one decimal digit long.  A reference
 number of 0 causes the operand to be discarded immediately after
 matching; normally, you will want to specify a positive reference
-number.  Two operands with the same reference number must be exactly the
-same for the pattern to match (for instance, both references to the same
-variable, or identical subexpressions).  The reference number also
-allows the operand to be referenced by C expressions on other operands
-and by replacements.  Reference numbers must be unique within the idiom
-(unless two or reference numbers are deliberately the same so that the
-operands they reference have to be identical to produce a match), and
-they are scoped only as far as the containing idiom; they don't carry
-from one idiom to another.
+number.  Two operands with the same reference number must be exactly
+the same for the pattern to match (for instance, both references to
+the same variable, or identical subexpressions).  The reference number
+also allows the operand to be referenced by C expressions on other
+operands and by replacements.  Reference numbers must be unique within
+the idiom (unless two or more reference numbers are deliberately the
+same so that the operands they reference have to be identical to
+produce a match), and they are scoped only as far as the containing
+idiom; they don't carry from one idiom to another.
 
 @end enumerate
 
@@ -6738,12 +6740,13 @@ more significant than the least significant bit with value 1 set to 1.
 
 @end table
 
-Note that all @acronym{OIL} character is done internally using unsigned
-32-bit numbers, and C expressions you write should do the same.  The
-practical upshot of this is that you should write @code{LU} after any
-constant you write in C code; if you don't do this, you are reasonably
-likely to get compiler warnings, and the resulting program may not work
-reliably, although the @acronym{OIL} compiler itself will not complain.
+Note that all @acronym{OIL} calculation is done internally using
+unsigned 32-bit numbers, and C expressions you write should do the
+same.  The practical upshot of this is that you should write @code{LU}
+after any constant you write in C code; if you don't do this, you are
+reasonably likely to get compiler warnings, and the resulting program
+may not work reliably, although the @acronym{OIL} compiler itself will
+not complain.
 
 Here's a more complicated example of an optimizer operand:
 
@@ -6915,7 +6918,7 @@ group of idioms, preferably), or write another idiom to standardise the
 format first; the first method can get very tedious when there are many
 symmetrical operators in an idiom, and the second is prone to optimizer
 loops and subtle errors (both methods have been used in the provided
-@file{idiotism.oil} file.)
+@file{idiotism.oil} file).
 
 @item
 Idioms should preferably be as general as possible, broken down into
@@ -7107,16 +7110,15 @@ libraries @file{libick.a} and @file{libickmt.a} are GPL, though, so
 you cannot redistribute an executable produced by @command{ick} or by
 linking a C file to either of those libraries unless the original
 @ical{} source was GPL.)  For similar reasons, the expansion libraries
-@file{syslibc.c} and @file{compunex.c} (currently the only ones in the
-distribution) is explicitly public domain.  Also, this manual, and the
-files that are the source code for creating it, are licensed under the
-GNU Free Documentation License rather than the GPL, and the licenses
-themselves (@file{fdl-1-2.txi} and @file{COPYING.txt}) are licensed
-under a license that allows verbatim redistribution but not creation
-of derivative works.  All other files, though (including the
-@command{man} pages, which are not part of @emph{this} manual), are
-licensed under the GPL.  For the full text of the GPL, see the file
-@file{COPYING.txt} in the distribution.
+@file{syslibc.c} and @file{compunex.c} are explicitly public domain.
+Also, this manual, and the files that are the source code for creating
+it, are licensed under the GNU Free Documentation License rather than
+the GPL, and the licenses themselves (@file{fdl-1-2.txi} and
+@file{COPYING.txt}) are licensed under a license that allows verbatim
+redistribution but not creation of derivative works.  All other files,
+though (including the @command{man} pages, which are not part of
+@emph{this} manual), are licensed under the GPL.  For the full text of
+the GPL, see the file @file{COPYING.txt} in the distribution.
 
 @menu
 * GNU Free Documentation License::  License for copying this manual.

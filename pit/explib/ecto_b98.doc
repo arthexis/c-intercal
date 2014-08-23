@@ -15,9 +15,9 @@ that at least the -e option is needed because expansion libraries are
 being used; most likely, you want to use other options too.)
 
 libick_ecto_b98.a is actually the cfunge interpreter, built a slightly
-different way, with a Funge fingerprint added so that it Befunge
-programs can communicate with the INTERCAL program in a way that fits
-within the syntax of that language.
+different way, with a Funge fingerprint added so that Befunge programs
+can communicate with the INTERCAL program in a way that fits within
+the syntax of that language.
 
 This library implements no commands accessible from the INTERCAL
 program; instead, the Befunge program that must be linked in at the

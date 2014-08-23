@@ -14,19 +14,18 @@
 #include <stdlib.h>
 #include <time.h>
 
-/* This identifier name breaches the namespace rule that ick_ must be
-   avoided, but this library has to work with both other people's
-   INTERCAL programs and other people's C programs. So I've chosen an
-   identifier name which breaches the rules (so that it doesn't clash
-   with other people's C programs) but isn't used anywhere in the
-   compiler, and so doesn't clash with it either.
-*/
-
 static void errout(int routine, const char* msg)
 {
   fprintf(stderr,"C-INTERCAL system library: (%d): %s\n", routine, msg);
   exit(EXIT_FAILURE);
 }
+
+/* This identifier name breaches the namespace rule that ick_ must be
+   avoided, but this library has to work with both other people's
+   INTERCAL programs and other people's C programs. So I changed the
+   rules so that the ick_my_ prefix is legal in (and only in)
+   expansion libraries.
+*/
 
 ICK_EC_FUNC_START(ick_my_custom_syslib)
 {
