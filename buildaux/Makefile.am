@@ -193,16 +193,40 @@ veryclean: distclean
 clean-local:
 	if [ -d pit ]; then cd pit; make clean; fi
 
+
+# A subtle yet potentially common issue: ick favours the install location over
+# the build-directory or current-directory locations for its data files; this
+# means that we can easily test against the wrong version of libick.
+# It would be nice to compare the file contents, but this doesn't work in
+# practice; it's possible that the installed version is stripped and the
+# non-installed version is unstripped (yet they match). Instead, we use the
+# crude heuristic of comparing modification times; an old installed version
+# will be older than an uninstalled version, whereas a version installed from
+# the current sources can be no older (and typically is newer)
+verify-libick-version: $(lib_LIBRARIES)
+	@list='$(lib_LIBRARIES)'; \
+	for p in $$list; do \
+	test ! -f $(DESTDIR)$(libdir)/$$p || test ! $(DESTDIR)$(libdir)/$$p -ot $$p || \
+	( \
+	    echo "Error: You have an old installed version of $$p."; \
+	    echo "This makes it impossible to test ick, as it will look at the"; \
+	    echo "installed version, not the version that was just built."; \
+	    echo "Run make install or make uninstall."; \
+	    false; \
+	) || \
+	exit 1; \
+	done
+
 # Make self-tests available in the standard way
 # The pit has to be writable for the tests to work, unfortunately...
-check-am: ick$(EXEEXT)
+check-am: ick$(EXEEXT) verify-libick-version
 	chmod u+w $(top_srcdir)/pit
 	chmod u+w $(top_srcdir)/pit/lib
 	chmod u+w $(top_srcdir)/pit/tests
 	make -f $(top_srcdir)/pit/Makefile ICKENV="" ICK="./ick$(EXEEXT)" ICKOPTS="-b" PIT=$(top_srcdir)/pit test
 
 # Run the fuzztest
-fuzz: ick$(EXEEXT) src/idiotism.oil $(top_srcdir)/etc/interfuzz.pl
+fuzz: ick$(EXEEXT) src/idiotism.oil $(top_srcdir)/etc/interfuzz.pl verify-libick-version
 	ICK="./ick$(EXEEXT)" IDIOTISM="$(top_srcdir)/src/idiotism.oil" perl $(top_srcdir)/etc/interfuzz.pl
 
 # Run regression tests, fuzz tests and build tests
