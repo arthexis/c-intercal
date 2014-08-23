@@ -17,10 +17,18 @@ to generate release announcements, see NEWS.
 
 3.  Some potential undefined behaviour (which happens to do the right
     thing on every compiler tested) related to the -g option has been
-    fixed. (Thanks to Michael Tautschnig for reporting the bug.)
+    fixed.  (Thanks to Michael Tautschnig for reporting the bug.)
 
 4.  Document how the build system works.  (That is, how everything fits
     together, as opposed to the individual files.)
+
+5.  Fixes for two nasty dependency issues to do with testing.  One issue
+    was that the tests could potentially be run against an old version
+    of the compiler (they now ensure the compiler is up-to-date); the
+    other was that tests on a non-installed compiler could potentially
+    use library files from an installed version, which might not
+    necessarily be the same version of the compiler and might not
+    contain the same bugfixes.
 
 == Release 0.29 (by Alex Smith, Eric S. Raymond) 29 Nov 2010 ==
 
