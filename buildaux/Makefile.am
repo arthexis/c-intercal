@@ -2,9 +2,9 @@ ICK_SPECIFIC_SUBDIR = ick-@PACKAGE_VERSION@
 ickincludedir = $(includedir)/$(ICK_SPECIFIC_SUBDIR)
 ickdatadir = $(datadir)/$(ICK_SPECIFIC_SUBDIR)
 
-AM_CFLAGS = -DICKINCLUDEDIR=\"$(ickincludedir)\" \
-            -DICKDATADIR=\"$(ickdatadir)\" \
-            -DICKBINDIR=\"$(bindir)\" -DICKLIBDIR=\"$(libdir)\" \
+AM_CFLAGS = '-DICKINCLUDEDIR="$(ickincludedir)"' \
+            '-DICKDATADIR="$(ickdatadir)"' \
+            '-DICKBINDIR="$(bindir)"' '-DICKLIBDIR="$(libdir)"' \
             -DYYDEBUG -DICK_HAVE_STDINT_H=@HAVE_STDINT_H@
 AM_CPPFLAGS = -I$(srcdir)/src
 
