@@ -33,6 +33,7 @@ buildaux/bconfigh.in
 buildaux/bconfig.h
 buildaux/configh.in
 buildaux/ar-lib
+buildaux/compile
 
 # Executables produced by a standard build
 bin2c

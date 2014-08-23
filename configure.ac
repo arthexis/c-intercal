@@ -11,7 +11,7 @@ AC_CONFIG_SRCDIR([src/perpet.c])
 AC_CONFIG_HEADERS([config.h:buildaux/configh.in])
 AC_CONFIG_AUX_DIR([buildaux])
 AM_INIT_AUTOMAKE([foreign dist-bzip2 dist-xz tar-pax check-news
-		  no-texinfo.tex -Wall -Wno-override])
+		  subdir-objects no-texinfo.tex -Wall -Wno-override])
 
 dnl Information about this version of INTERCAL.
 PACKAGE_VERSION=0.29
@@ -144,14 +144,14 @@ chmod a+x coopt.sh
 # Automake is capable of handling the files in question, but they need to
 # be in the directory configure was run in.
 if test ! -n "$LEX" || echo "$LEX" | grep missing > /dev/null 2>&1; then
-  cp $srcdir/prebuilt/lexer.c $ac_pwd/lexer.c
+  cp $srcdir/prebuilt/lexer.c $ac_pwd/src/lexer.c
   AC_MSG_WARN([No version of lex was found; using prebuilt lexer.])
   AC_MSG_WARN([Changes to src/lexer.l will be ignored.])
 fi
 if test ! -n "$YACC" || echo "$YACC" | grep missing > /dev/null 2>&1; then
-  cp $srcdir/prebuilt/parser.c $ac_pwd/parser.c
-  cp $srcdir/prebuilt/parser.h $ac_pwd/parser.h
-  cp $srcdir/prebuilt/oil-oil.c $ac_pwd/oil-oil.c
+  cp $srcdir/prebuilt/parser.c $ac_pwd/src/parser.c
+  cp $srcdir/prebuilt/parser.h $ac_pwd/src/parser.h
+  cp $srcdir/prebuilt/oil-oil.c $ac_pwd/src/oil-oil.c
   AC_MSG_WARN([No version of yacc was found; using prebuilt parser.])
   AC_MSG_WARN([Changes to src/parser.y and src/oil.y will be ingored.])
 fi

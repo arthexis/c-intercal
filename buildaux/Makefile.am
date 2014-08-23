@@ -51,9 +51,9 @@ AM_YFLAGS = -d
 # BUILT_SOURCES is used both to make sure parser.h is built early, and to
 # create symlinks used by ick to find files if it's run without first being
 # installed.
-BUILT_SOURCES = parser.h ick-wrap.c pickwrap.c syslib.i syslib3.3i syslib4.4i \
-                syslib5.5i syslib6.6i syslib7.7i floatlib.i ecto_b98.c \
-		ick_ec.h fiddle.h ick_bool.h ick_lose.h yuk.h
+BUILT_SOURCES = parser.h ick-wrap.c pickwrap.c syslib.i syslib3.3i \
+		syslib4.4i syslib5.5i syslib6.6i syslib7.7i floatlib.i \
+		ecto_b98.c ick_ec.h fiddle.h ick_bool.h ick_lose.h yuk.h
 noinst_LIBRARIES = libidiot.a
 libidiot_a_SOURCES = src/idiotism.oil
 libidiot.a: src/idiotism.oil oil$(EXEEXT) src/oil.h src/sizes.h src/ick.h \
@@ -70,8 +70,8 @@ noinst_PROGRAMS = oil bin2c
 oil_SOURCES = src/oil.y
 oil_YFLAGS =
 bin2c_SOURCES = src/bin2c.c
-oil$(EXEEXT_FOR_BUILD): oil-oil.c bconfig.h
-	$(CC_FOR_BUILD) $(DEFAULT_INCLUDES) $(INCLUDES) $(CFLAGS_FOR_BUILD) $(CPPFLAGS_FOR_BUILD) $(LDFLAGS_FOR_BUILD) -o oil$(EXEEXT_FOR_BUILD) oil-oil.c $(LIBS_FOR_BUILD)
+oil$(EXEEXT_FOR_BUILD): src/oil-oil.c bconfig.h
+	$(CC_FOR_BUILD) $(DEFAULT_INCLUDES) $(INCLUDES) $(CFLAGS_FOR_BUILD) $(CPPFLAGS_FOR_BUILD) $(LDFLAGS_FOR_BUILD) -o oil$(EXEEXT_FOR_BUILD) src/oil-oil.c $(LIBS_FOR_BUILD)
 bin2c$(EXEEXT_FOR_BUILD): src/bin2c.c bconfig.h
 	$(CC_FOR_BUILD) $(DEFAULT_INCLUDES) $(INCLUDES) $(CFLAGS_FOR_BUILD) $(CPPFLAGS_FOR_BUILD) $(LDFLAGS_FOR_BUILD) -o bin2c$(EXEEXT_FOR_BUILD) `test -f 'src/bin2c.c' || echo '$(srcdir)/'`src/bin2c.c $(LIBS_FOR_BUILD)
 oil$(EXEEXT):
@@ -122,7 +122,7 @@ info_TEXINFOS = doc/ick.txi
 
 # How to run splint on this code
 SPLINTOPTS = -I. -I$(top_srcdir)/src +quiet -warnposix -boolops -predboolint
-splint: $(ick_SOURCES) parser.h
+splint: $(ick_SOURCES) src/parser.h
 	@echo "Running splint on ick..."
 	-(for x in $(ick_SOURCES); do echo $(top_srcdir)/$$x; done) | xargs splint $(SPLINTOPTS) -exportlocal -redef
 
@@ -131,9 +131,9 @@ EXTRA_DIST = pit etc BUGS src/abcessh.in src/feh.h src/fiddle.h src/ick_ec.h \
              src/sizes.h src/uncommon.h src/yuk.h src/parser.y src/lexer.l \
              doc/Makefile doc/fdl-1-2.txi doc/fix83.pl doc/fixtoc.pl \
              doc/ickstyle.css doc/ick.txt doc/intercal.mm doc/READ.ME \
-             doc/THEORY.txt doc/tidy.cfg parser.c parser.h lexer.c control \
-             doc/ick.txi doc/ick.txt doc/chipspec.txt HISTORY NEWS README \
-             buildaux/buildconfig buildaux/buildconfig.ac \
+             doc/THEORY.txt doc/tidy.cfg src/parser.c src/parser.h \
+             src/lexer.c control doc/ick.txi doc/ick.txt doc/chipspec.txt \
+             HISTORY NEWS README buildaux/buildconfig buildaux/buildconfig.ac \
              buildaux/depcomp buildaux/hostmak.in buildaux/install-sh \
              buildaux/missing buildaux/ylwrap buildaux/bconfigh.in
 
@@ -144,10 +144,10 @@ EXTRA_DIST = pit etc BUGS src/abcessh.in src/feh.h src/fiddle.h src/ick_ec.h \
 # distribute executables lying around in the pit from previous tests.
 dist-hook:
 	$(MKDIR_P) $(distdir)/prebuilt
-	mv $(distdir)/parser.c $(distdir)/prebuilt
-	mv $(distdir)/parser.h $(distdir)/prebuilt
-	mv $(distdir)/lexer.c $(distdir)/prebuilt
-	mv $(distdir)/oil-oil.c $(distdir)/prebuilt
+	mv $(distdir)/src/parser.c $(distdir)/prebuilt
+	mv $(distdir)/src/parser.h $(distdir)/prebuilt
+	mv $(distdir)/src/lexer.c $(distdir)/prebuilt
+	mv $(distdir)/src/oil-oil.c $(distdir)/prebuilt
 	-find $(distdir)/pit -perm -u+x -type f -and -not -name regresscheck | xargs rm
 	touch $(distdir)/MANIFEST
 	(cd $(distdir); find . | sort > MANIFEST)
@@ -164,7 +164,12 @@ CLEANFILES = oilout*.c parser.y lexer.l ick-wrap.c pickwrap.c \
 # versions of the prebuilt files. (The source tree versions will
 # be safe in the prebuilt dir, which Automake doesn't even know
 # about.)
-DISTCLEANFILES = parser.c parser.h lexer.c oil-oil.c host.mak bconfig.h config.status.build
+DISTCLEANFILES = src/parser.c src/parser.h src/lexer.c src/oil-oil.c host.mak bconfig.h config.status.build
+
+distclean-local:
+	mkdir -p src
+	rm -rf src/.deps
+	-rmdir src       # this should be empty iff out-of-tree
 
 # A veryclean is a distclean that removes /all/ generated files,
 # even the ones that are part of the distributed system
@@ -173,7 +178,9 @@ veryclean: distclean
 	rm -f $(top_srcdir)/buildaux/depcomp
 	rm -f $(top_srcdir)/buildaux/install-sh
 	rm -f $(top_srcdir)/buildaux/missing
-	rm -f $(top_srcdir)/buildaux/ylwrap 
+	rm -f $(top_srcdir)/buildaux/ylwrap
+	rm -f $(top_srcdir)/buildaux/ar-lib
+	rm -f $(top_srcdir)/buildaux/compile
 	rm -f $(top_srcdir)/buildaux/Makefile.in
 	rm -f $(top_srcdir)/buildaux/bconfigh.in
 	rm -f $(top_srcdir)/buildaux/configh.in
