@@ -22,7 +22,7 @@ to generate release announcements, see NEWS.
 4.  Document how the build system works.  (That is, how everything fits
     together, as opposed to the individual files.)
 
-5.  Fixes for two nasty dependency issues to do with testing.  One issue
+5.  Fixes for two nasty dependency issues to do with testing. One issue
     was that the tests could potentially be run against an old version
     of the compiler (they now ensure the compiler is up-to-date); the
     other was that tests on a non-installed compiler could potentially
@@ -34,6 +34,15 @@ to generate release announcements, see NEWS.
     same way that it understands C89 and C99. This gives us a gap of
     (2011-1972 = 39) years between languages standards simultaneously
     supported by the same compiler. Anyone know if this is a record?
+
+7.  Most of the tests in the pit are run by a common framework.
+    However, one of the tests is different; yapp's test involves
+    another call to ick to make sure that the output is correct
+    INTERCAL that produces the correct output. Guess what happened.
+    This change fixes it. (Hint if you're still guessing: what needs
+    to be done to make an INTERCAL program with no double-oh-sevens
+    run in a reproducible way, as might be required by an automated
+    testsuite?)
 
 == Release 0.29 (by Alex Smith, Eric S. Raymond) 29 Nov 2010 ==
 
