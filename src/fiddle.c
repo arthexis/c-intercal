@@ -398,7 +398,7 @@ unsigned int ick_smudgeright(unsigned int x)
   x=x|(x>>2);
   x=x|(x>>4);
   x=x|(x>>8);
-  x=x|(x>>18);
+  x=x|(x>>16);
   return x;
 }
 
@@ -408,7 +408,7 @@ unsigned int ick_smudgeleft(unsigned int x)
   x=x|(x<<2);
   x=x|(x<<4);
   x=x|(x<<8);
-  x=x|(x<<18);
+  x=x|(x<<16);
   return x;
 }
 

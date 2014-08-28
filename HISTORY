@@ -44,6 +44,11 @@ to generate release announcements, see NEWS.
     run in a reproducible way, as might be required by an automated
     testsuite?)
 
+8.  Fixed a typo in the definition of the "smudgeleft" and "smudgeright"
+    helper functions. This might theoretically have lead to code being
+    misoptimized, although I don't know of any specific situation in which
+    that would occur.
+
 == Release 0.29 (by Alex Smith, Eric S. Raymond) 29 Nov 2010 ==
 
 === Changes by Eric S. Raymond ===
