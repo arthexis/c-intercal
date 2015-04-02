@@ -253,5 +253,5 @@ CONFIG_STATUS_DEPENDENCIES=$(top_srcdir)/buildaux/buildconfig $(top_srcdir)/buil
 
 # Ship a release
 release: intercal-$(VERSION).tar.gz
-	shipper -u -t; rm -f *.tar.gz *.tar.bz2 *.lzma SHIPPER.*
+	shipper version=$(VERSION) | sh -e -x
 	cd website; upload
