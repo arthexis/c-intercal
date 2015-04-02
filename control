@@ -11,7 +11,9 @@ Description: a compiler for the INTERCAL language
 
 Homepage: http://www.catb.org/~esr/intercal
 
-XBS-Gitorious-URL: http://gitorious.org/intercal
+XBS-Repository-URL: http://thyrsus.com/gitweb/?p=intercal.git
+
+XBS-Clone-From: git@thyrsus.com:intercal
 
 XBS-Freecode-Tags: language, retrocomputing, parody, hacker culture
 
