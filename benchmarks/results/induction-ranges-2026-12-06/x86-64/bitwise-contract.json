@@ -1,0 +1,47 @@
+[
+  {
+    "case": "constant-masks",
+    "sites": 35,
+    "user_sites": 5,
+    "mingle_sites": 0,
+    "exit": 0,
+    "stdout": "0\n0\n170\n170\n43690\n0\n",
+    "stderr": "How sad... you have selected to run an INTERCAL\nprogram in WIMP MODE.\n\nThis means that:\n A) Rather than the nifty input like:\n\tONE NINER SEVEN TWO OH SIX THREE,\n    and even niftier output like:\n\t______\n\tMCMLXXMMLXIII,\n    you will have to settle for plain old number\n    representations like 1972063; and,\n B) You are a WIMP!\n\n"
+  },
+  {
+    "case": "binding-under-zero",
+    "sites": 31,
+    "user_sites": 1,
+    "mingle_sites": 0,
+    "exit": 0,
+    "stdout": "42\n42\n0\n",
+    "stderr": "How sad... you have selected to run an INTERCAL\nprogram in WIMP MODE.\n\nThis means that:\n A) Rather than the nifty input like:\n\tONE NINER SEVEN TWO OH SIX THREE,\n    and even niftier output like:\n\t______\n\tMCMLXXMMLXIII,\n    you will have to settle for plain old number\n    representations like 1972063; and,\n B) You are a WIMP!\n\n"
+  },
+  {
+    "case": "mingle-under-zero",
+    "sites": 31,
+    "user_sites": 1,
+    "mingle_sites": 2,
+    "exit": 21,
+    "stdout": "",
+    "stderr": "How sad... you have selected to run an INTERCAL\nprogram in WIMP MODE.\n\nThis means that:\n A) Rather than the nifty input like:\n\tONE NINER SEVEN TWO OH SIX THREE,\n    and even niftier output like:\n\t______\n\tMCMLXXMMLXIII,\n    you will have to settle for plain old number\n    representations like 1972063; and,\n B) You are a WIMP!\n\nICL533I\tYOU WANT MAYBE WE SHOULD IMPLEMENT 64-BIT VARIABLES?\n\tON THE WAY TO 7\n        CORRECT SOURCE AND RESUBNIT\n"
+  },
+  {
+    "case": "constant-mingle",
+    "sites": 30,
+    "user_sites": 0,
+    "mingle_sites": 2,
+    "exit": 0,
+    "stdout": "27\n39\n",
+    "stderr": "How sad... you have selected to run an INTERCAL\nprogram in WIMP MODE.\n\nThis means that:\n A) Rather than the nifty input like:\n\tONE NINER SEVEN TWO OH SIX THREE,\n    and even niftier output like:\n\t______\n\tMCMLXXMMLXIII,\n    you will have to settle for plain old number\n    representations like 1972063; and,\n B) You are a WIMP!\n\n"
+  },
+  {
+    "case": "dynamic-mask",
+    "sites": 30,
+    "user_sites": 0,
+    "mingle_sites": 0,
+    "exit": 0,
+    "stdout": "170\n",
+    "stderr": "How sad... you have selected to run an INTERCAL\nprogram in WIMP MODE.\n\nThis means that:\n A) Rather than the nifty input like:\n\tONE NINER SEVEN TWO OH SIX THREE,\n    and even niftier output like:\n\t______\n\tMCMLXXMMLXIII,\n    you will have to settle for plain old number\n    representations like 1972063; and,\n B) You are a WIMP!\n\n"
+  }
+]

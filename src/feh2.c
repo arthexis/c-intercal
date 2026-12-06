@@ -953,12 +953,29 @@ static void prvar_access(node *np, FILE *fp, int freenode, int write)
               (void) fprintf(fp,",%luU,%luU))",idx->constant,small?1UL:page);
               break;
             }
+            if (array_fact && native_induction_bounds(np->lval,idx,(int)(array_fact-native_edges))) {
+              (void) fprintf(fp,"(/* proved snapshot-free */ /* proved affine induction bounds */ ICK_INDUCTION_ACCESS(%s,%s[%lu],",
+                  np->lval->opcode==ick_TAIL?"ick_TAIL":"ick_HYBRID",
+                  np->lval->opcode==ick_TAIL?"ick_tails":"ick_hybrids",np->lval->constant);
+              prexpr(idx,fp,freenode);
+              (void) fprintf(fp,",%s,%d))",np->lval->opcode==ick_TAIL?"tail":"hybrid",write);
+              break;
+            }
             if (array_fact && native_loop_bounds(np->lval,idx,(int)(array_fact-native_edges))) {
               (void) fprintf(fp,"(/* proved loop bounds */ ICK_LOOP_ACCESS(%s,%s[%lu],",
                   np->lval->opcode==ick_TAIL?"ick_TAIL":"ick_HYBRID",
                   np->lval->opcode==ick_TAIL?"ick_tails":"ick_hybrids",np->lval->constant);
               prexpr(idx,fp,freenode);
               (void) fprintf(fp,",%s,%d))",np->lval->opcode==ick_TAIL?"tail":"hybrid",write);
+              break;
+            }
+            if (array_fact && native_fixed_shape(np->lval,(int)(array_fact-native_edges))) {
+              (void) fprintf(fp,"(/* proved snapshot-free */ /* proved fixed shape */ ICK_FIXED_ACCESS(%s,%s[%lu],",
+                  np->lval->opcode==ick_TAIL?"ick_TAIL":"ick_HYBRID",
+                  np->lval->opcode==ick_TAIL?"ick_tails":"ick_hybrids",np->lval->constant);
+              prexpr(idx,fp,freenode);
+              (void) fprintf(fp,",%s,%d,%luU))",np->lval->opcode==ick_TAIL?"tail":"hybrid",write,
+                 native_fixed_shape(np->lval,(int)(array_fact-native_edges)));
               break;
             }
             if (native_unique_array(np->lval)) {
@@ -2142,6 +2159,14 @@ void emit(tuple *tn, FILE *fp)
     switch(tn->type)
     {
     case GETS:
+      if (array_fact && array_fact->dead_store) {
+        fprintf(fp,"#ifdef ICK_DISABLE_INDUCTION\n/* proved dead scalar store */ ");
+        prexpr(tn->u.node->lval,fp,1);
+        fprintf(fp," = ");
+        prexpr(tn->u.node->rval,fp,1);
+        fprintf(fp,";\n#endif\n");
+        break;
+      }
       /* AIS: variableconstants means GETS has been generalised */
       if(variableconstants)
       {
@@ -2273,8 +2298,8 @@ void emit(tuple *tn, FILE *fp)
         const struct native_flow_edge *e=native_edges+(tn-tuples);
         int ret=(int)(tn-tuples+1);
         (void) fprintf(fp,"\t/* guarded native flow %d */\n#ifndef ICK_DISABLE_NATIVE_FLOW\n"
-             "\tif (!ick_printflow && ick_nextindex>=0 && "
-             "ick_nextindex<=ick_MAXNEXT-%d) {\n",e->kind,e->kind==3?2:1);
+             "\tif (!ick_printflow && %s(ick_nextindex>=0 && "
+             "ick_nextindex<=ick_MAXNEXT-%d)) {\n",e->kind,e->shallow?"ICK_SHALLOW":"",e->kind==3?2:1);
         if (e->kind==1)
           (void) fprintf(fp,"\tgoto NF%d;\n",e->dest);
         else if (e->kind==2)
@@ -2288,8 +2313,12 @@ void emit(tuple *tn, FILE *fp)
                  e->opcode==ick_ONESPOT?"ick_onespots":"ick_twospots",e->value);
           else
             (void) fprintf(fp,"\tunsigned int flow_value=0x%lxU;\n",e->value);
+          if (e->binary_branch)
+            (void) fprintf(fp,"#ifndef ICK_DISABLE_INDUCTION\n"
+               "/* proved binary branch */ if (flow_value==1) goto NF%d; else goto NF%d;\n#else\n",e->dest,ret);
           (void) fprintf(fp,"\tif (flow_value==1) goto NF%d;\n"
                "\tif (flow_value==2) goto NF%d;\n",e->dest,ret);
+          if (e->binary_branch) (void) fprintf(fp,"#endif\n");
         }
         (void) fprintf(fp,"\t}\n#endif\n ick_pushnext(%d); goto L%u;} case %d:;{;\n",
              ret,tn->u.target,ret);
@@ -2321,8 +2350,9 @@ void emit(tuple *tn, FILE *fp)
         }
         if (found==2047) {
           (void) fprintf(fp, "\t/* guarded native syslib %u */\n"
-             "\tif (!ick_printflow && ick_nextindex>=0 && "
-             "ick_nextindex<=ick_MAXNEXT-32",tn->u.target);
+             "\tif (!ick_printflow && %s(ick_nextindex>=0 && "
+             "ick_nextindex<=ick_MAXNEXT-32)",tn->u.target,
+             array_fact && array_fact->shallow?"ICK_SHALLOW":"");
           for (j=0;j<6;++j)
             if (native_never_ignored(ick_ONESPOT,ix[j]))
               (void) fprintf(fp," && ICK_DF_GUARD(!ick_oneforget[%lu])",ix[j]);
@@ -2344,7 +2374,9 @@ void emit(tuple *tn, FILE *fp)
           /* Checked overflow must execute the original diagnostic path. */
           if (tn->u.target==1000 || tn->u.target==1030) {
             int proved=native_edges && native_edges[tn-tuples].safe_overflow;
-            if (proved) (void) fprintf(fp," && /* proved checked arithmetic range */ ICK_DF_GUARD(");
+            if (array_fact && array_fact->induction_overflow)
+              (void) fprintf(fp," && /* proved induction overflow range */ ICK_SHALLOW(");
+            else if (proved) (void) fprintf(fp," && /* proved checked arithmetic range */ ICK_DF_GUARD(");
             else (void) fprintf(fp," && (");
             (void) fprintf(fp,"((unsigned long)ick_onespots[%lu]%cick_onespots[%lu])<=65535UL)",
                  ix[0],tn->u.target==1000?'+':'*',ix[1]);

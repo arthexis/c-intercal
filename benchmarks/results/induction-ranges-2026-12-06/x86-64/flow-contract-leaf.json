@@ -1,0 +1,21 @@
+[
+  {
+    "case": "two-callers",
+    "sites": [
+      4
+    ],
+    "exit": 0,
+    "lines": 2,
+    "diagnostic": null
+  },
+  {
+    "case": "leaf-underflow",
+    "sites": [
+      1,
+      4
+    ],
+    "exit": 120,
+    "lines": 0,
+    "diagnostic": "ICL632I"
+  }
+]

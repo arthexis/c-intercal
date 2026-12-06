@@ -1,0 +1,19 @@
+{
+  "revision": "e2c9a63101693cb0bf254e35ebb49e412e1725ef",
+  "run": 47647653894,
+  "status": "in_progress",
+  "jobs": [
+    {
+      "job": "verify (ubuntu-24.04)",
+      "status": "completed",
+      "conclusion": "success",
+      "contract_status": "success"
+    },
+    {
+      "job": "verify (ubuntu-24.04-arm)",
+      "status": "in_progress",
+      "conclusion": "",
+      "contract_status": "success"
+    }
+  ]
+}

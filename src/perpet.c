@@ -1114,6 +1114,8 @@ static void native_snapshot_analyse(void)
 static void native_register_declarations(FILE *fp)
 {
   int type,i;
+  if (native_edges)
+    fprintf(fp,"#ifdef ICK_DISABLE_INDUCTION\n#define ICK_SHALLOW(x) (x)\n#else\n#define ICK_SHALLOW(x) 1\n#endif\n");
   if (native_edges) {
     fprintf(fp,"#ifdef ICK_DISABLE_LOCAL_SNAPSHOT\n#define ICK_LOCAL_SNAPSHOT_ACCESS(p,f) (f)\n#else\n#define ICK_LOCAL_SNAPSHOT_ACCESS(p,f) ((p)?(void*)(p):(f))\n#endif\n");
   }
@@ -1245,6 +1247,253 @@ static void native_flow_analyse(void)
   }
 }
 
+/* Recognize the exact optimizer-produced 2-!x branch expression.
+ * Every reachable logical edge must preserve an empty NEXT stack.
+ * Helper bodies remain emitted for trace and forced-stock execution. */
+static const node *native_branch_test(int i)
+{
+  const struct native_flow_edge *e=native_edges+i;
+  const tuple *t;
+  const node *a,*b;
+  if (!i) return NULL;
+  t=tuples+i-1;
+  if (e->kind!=3 || tuples[i].label || tuples[i].nextable ||
+      t->type!=GETS || !native_flow_ordinary(t)) return NULL;
+  a=t->u.node->lval; b=t->u.node->rval;
+  if (a->opcode!=e->opcode || a->constant!=e->value ||
+      b->opcode!=C_MINUS || !b->lval || !b->rval ||
+      (b->lval->opcode!=MESH && b->lval->opcode!=MESH32) || b->lval->constant!=2 ||
+      b->rval->opcode!=C_LOGICALNOT) return NULL;
+  a=b->rval->rval;
+  if (!a || (a->opcode!=ick_ONESPOT && a->opcode!=ick_TWOSPOT)) return NULL;
+  return a;
+}
+static int native_balanced_successors(int i,int *a,int *b)
+{
+  tuple *t=tuples+i;
+  struct native_flow_edge *e=native_edges+i;
+  *a=i+1; *b=-1;
+  if (!native_flow_ordinary(t)) return 0;
+  switch(t->type) {
+    case GIVE_UP: *a=-1; return 1;
+    case GETS: case RESIZE: case READ_OUT: case WRITE_IN:
+    case STASH: case RETRIEVE: return 1;
+    case NEXT:
+      if (e->kind==1) { *a=e->dest; return 1; }
+      if (e->kind==2) return 1;
+      if (e->kind==3 && native_branch_test(i)) {
+        *b=e->dest; return 1;
+      }
+      if (native_arithmetic_prefix && t->u.target>=1000 &&
+          t->u.target<=1999) return 1;
+      return 0;
+    default: return 0;
+  }
+}
+static void native_shallow_analyse(void)
+{
+  int n=native_flow_prefix,i,a,b,head=0,tail=0,ok=1;
+  int *queue;
+  unsigned char *seen;
+  if (!native_edges || opoverused || n>4096) return;
+  queue=malloc((size_t)n*sizeof *queue); seen=calloc((size_t)n,1);
+  if (!queue || !seen) { free(queue);free(seen);return; }
+  queue[tail++]=0; seen[0]=1;
+  while (head<tail && ok) {
+    i=queue[head++];
+    if (!native_balanced_successors(i,&a,&b)) { ok=0;break; }
+    if (a>=n || b>=n) { ok=0;break; }
+    if (a>=0 && !seen[a]) { seen[a]=1;queue[tail++]=a; }
+    if (b>=0 && !seen[b]) { seen[b]=1;queue[tail++]=b; }
+  }
+  if (ok) for (i=0;i<n;++i) if (seen[i]) {
+    native_edges[i].shallow=1;
+    if (native_branch_test(i)) native_edges[i].binary_branch=1;
+  }
+  free(queue);free(seen);
+}
+/* Match a canonical four-statement arithmetic update to a user scalar.
+ * All four statements must be single-entry straight-line operations. */
+static int native_same(const node *a,const node *b)
+{
+  return a && b && a->opcode==b->opcode && a->constant==b->constant;
+}
+static int native_literal(const node *v)
+{
+  return v && (v->opcode==MESH || v->opcode==MESH32) &&
+    v->constant<=65535UL;
+}
+static int native_ext(const node *v,unsigned long ext)
+{
+  atom *a;
+  if (!v || v->opcode!=ick_ONESPOT) return 0;
+  for (a=oblist;a<obdex;++a)
+    if (a->type==ick_ONESPOT && a->intindex==v->constant)
+      return a->extindex==ext;
+  return 0;
+}
+static int native_update(int k,const node *v,unsigned label,unsigned long *step)
+{
+  tuple *a,*b,*c,*d;
+  int j;
+  if (k<0 || k+3>=native_flow_prefix || !native_local(v->opcode,v->constant))
+    return 0;
+  a=tuples+k; b=a+1; c=a+2; d=a+3;
+  for (j=0;j<4;++j)
+    if (!native_edges[k+j].shallow || !native_flow_ordinary(a+j) ||
+        (a+j)->label || (a+j)->nextable) return 0;
+  if (a->type!=GETS || b->type!=GETS || c->type!=NEXT ||
+      d->type!=GETS || c->u.target!=label ||
+      !native_ext(a->u.node->lval,1) ||
+      !native_same(a->u.node->rval,v) ||
+      !native_ext(b->u.node->lval,2) ||
+      !native_literal(b->u.node->rval) ||
+      !native_same(d->u.node->lval,v) || !native_ext(d->u.node->rval,3))
+    return 0;
+  *step=b->u.node->rval->constant; return *step>0;
+}
+static int native_initial_value(int pre,const node *v,unsigned long *value)
+{
+  int j,k,a,b;
+  for (j=pre-1;j>=0 && native_edges[j].shallow &&
+       native_flow_ordinary(tuples+j) && !tuples[j].label &&
+       !tuples[j].nextable && tuples[j].type==GETS;--j)
+    if (native_same(tuples[j].u.node->lval,v)) {
+      node *r=tuples[j].u.node->rval;
+      if (!native_literal(r)) return 0;
+      for (k=0;k<native_flow_prefix;++k) if (native_edges[k].shallow) {
+        if (!native_balanced_successors(k,&a,&b)) return 0;
+        if ((a>j && a<=pre && a!=k+1) || (b>j && b<=pre)) return 0;
+      }
+      *value=r->constant; return 1;
+    }
+  return 0;
+}
+static int native_one_write(int h,int end,const node *v,int write)
+{
+  int j;
+  for (j=h;j<=end;++j) {
+    tuple *t=tuples+j;
+    if (t->type==GETS && native_same(t->u.node->lval,v) && j!=write)
+      return 0;
+  }
+  return 1;
+}
+static void native_induction_analyse(void)
+{
+  int i,j,k,h,pre,a,b,ok,n=native_flow_prefix;
+  unsigned long count,step,base,delta,hi;
+  const node *counter,*v;
+  if (!native_edges || !native_arithmetic_prefix || opoverused) return;
+  for (i=5;i+1<n;++i) {
+    struct native_flow_edge *e=native_edges+i;
+    if (!e->binary_branch || native_edges[i+1].kind!=1 ||
+        !native_edges[i+1].shallow) continue;
+    h=native_edges[i+1].dest; pre=h-2;
+    if (h<2 || h>i-5 || (e->dest>=h && e->dest<=i+1) ||
+        native_edges[pre].kind!=1 || !native_edges[pre].shallow ||
+        native_edges[pre].dest!=h) continue;
+    counter=native_branch_test(i);
+    if (!counter || counter->opcode!=ick_ONESPOT || !native_update(i-5,counter,1010,&step) || step!=1 ||
+        !native_initial_value(pre,counter,&count) || !count ||
+        !native_one_write(h,i-1,counter,i-2)) continue;
+    /* No alternate entry into the region, and no internal side paths. */
+    ok=1;
+    for (j=h;j<i;++j) {
+      tuple *t=tuples+j;
+      if (!native_edges[j].shallow || !native_balanced_successors(j,&a,&b) ||
+          a!=j+1 || b!=-1 || (t->type!=GETS &&
+          !(t->type==NEXT && t->u.target>=1000 && t->u.target<=1999))) {
+        ok=0;break;
+      }
+    }
+    for (j=0;j<n && ok;++j) if (native_edges[j].shallow &&
+        (j<h || j>i+1)) {
+      if (!native_balanced_successors(j,&a,&b)) {ok=0;break;}
+      if ((a>=h && a<=i+1 && !(j==pre && a==h)) ||
+          (b>=h && b<=i+1)) ok=0;
+    }
+    if (!ok) continue;
+    for (k=h;k+3<i-5;++k) {
+      if (tuples[k+3].type!=GETS || tuples[k+2].type!=NEXT) continue;
+      v=tuples[k+3].u.node->lval;
+      if (v->opcode!=ick_ONESPOT || native_same(v,counter) ||
+          (tuples[k+2].u.target!=1000 && tuples[k+2].u.target!=1009) ||
+          !native_update(k,v,tuples[k+2].u.target,&delta) ||
+          !native_initial_value(pre,v,&base) || !base ||
+          !native_one_write(h,i-1,v,k+3) ||
+          count>(65535UL-base)/delta) continue;
+      hi=base+count*delta;
+      for (j=h;j<=i;++j) {
+        struct native_flow_edge *f=native_edges+j;
+        if (f->induction_type) continue;
+        f->induction_type=v->opcode; f->induction_index=v->constant;
+        f->induction_lo=base+(j>k+3?delta:0);
+        f->induction_hi=hi-(j<=k+3?delta:0);
+      }
+      native_edges[k+2].induction_overflow=1;
+      break;
+    }
+  }
+}
+/* Positive affine expressions over a single proved induction variable.
+ * All intermediate results fit 16 bits: no wrap or signed overflow. */
+static int native_affine(const node *v,const struct native_flow_edge *e,
+                         unsigned long *lo,unsigned long *hi,int depth)
+{
+  unsigned long a,b,c,d;
+  if (!v || depth>8) return 0;
+  if (native_literal(v)) {*lo=*hi=v->constant;return 1;}
+  if (v->opcode==e->induction_type && v->constant==e->induction_index) {
+    *lo=e->induction_lo; *hi=e->induction_hi;return 1;
+  }
+  if (v->opcode!=C_PLUS && v->opcode!=C_MINUS && v->opcode!=C_TIMES) return 0;
+  if (!native_affine(v->lval,e,&a,&b,depth+1) ||
+      !native_affine(v->rval,e,&c,&d,depth+1)) return 0;
+  if (v->opcode==C_PLUS) {*lo=a+c;*hi=b+d;}
+  else if (v->opcode==C_MINUS) {if (a<d) return 0;*lo=a-d;*hi=b-c;}
+  else {if (a!=b && c!=d) return 0;*lo=a*c;*hi=b*d;}
+  return *hi<=65535UL;
+}
+unsigned long native_fixed_shape(const node *a,int site)
+{
+  if (!native_edges || site<loop_start || !native_unique_array(a) ||
+      a->constant>=65536UL) return 0;
+  return loop_shape[a->opcode==ick_HYBRID][a->constant];
+}
+bool native_induction_bounds(const node *a,const node *v,int site)
+{
+  unsigned long lo,hi;
+  if (!native_edges || site<loop_start || !native_unique_array(a) ||
+      a->constant>=65536UL || !native_edges[site].induction_type) return false;
+  return native_affine(v,native_edges+site,&lo,&hi,0) && lo>0 &&
+    hi<=loop_shape[a->opcode==ick_HYBRID][a->constant];
+}
+static int native_pure_transfer(const node *l,const node *r)
+{
+  if (l->opcode!=ick_ONESPOT && l->opcode!=ick_TWOSPOT) return 0;
+  if (r->opcode==MESH || r->opcode==MESH32)
+    return l->opcode==ick_TWOSPOT || r->constant<=65535UL;
+  return r->opcode==ick_ONESPOT ||
+         (l->opcode==ick_TWOSPOT && r->opcode==ick_TWOSPOT);
+}
+static void native_dead_store_analyse(void)
+{
+  int i;
+  if (!native_edges || opoverused) return;
+  for (i=0;i+1<native_flow_prefix;++i) {
+    tuple *a=tuples+i,*b=a+1;
+    node *l,*r,*next;
+    if (a->type!=GETS || b->type!=GETS ||
+        !native_edges[i].shallow || !native_edges[i+1].shallow ||
+        !native_flow_ordinary(a) || !native_flow_ordinary(b) ||
+        b->label || b->nextable) continue;
+    l=a->u.node->lval; r=a->u.node->rval; next=b->u.node->rval;
+    if (native_same(l,b->u.node->lval) &&
+        native_pure_transfer(l,r) && native_pure_transfer(l,next) &&
+        !native_same(l,next)) native_edges[i].dead_store=1;
+  }
+}
 static void run_optimiser(void)
 {
   tuple *tp;
@@ -1272,6 +1521,9 @@ static void run_optimiser(void)
   native_flow_analyse();
   native_snapshot_analyse();
   native_loop_analyse();
+  native_shallow_analyse();
+  native_induction_analyse();
+  native_dead_store_analyse();
 }
 
 
@@ -1990,7 +2242,15 @@ static void generate_code(FILE *ifp, FILE *ofp,
                "#undef ICK_UNIQUE_ARRAY_ACCESS\n#define ICK_UNIQUE_ARRAY_ACCESS ick_inline_unique\n#endif\n"
                "#if defined(ICK_DISABLE_LOOP_BOUNDS) || defined(ICK_DISABLE_UNIQUE_ARRAY)\n"
                "#define ICK_LOOP_ACCESS(type,a,v,member,write) ICK_UNIQUE_ARRAY_ACCESS(type,&(a),v,write)\n"
-               "#else\n#define ICK_LOOP_ACCESS(type,a,v,member,write) (&(a).data.member[(v)-1])\n#endif\n");
+                "#else\n#define ICK_LOOP_ACCESS(type,a,v,member,write) (&(a).data.member[(v)-1])\n#endif\n"
+               "#if defined(ICK_DISABLE_INDUCTION) || defined(ICK_DISABLE_LOOP_BOUNDS) || defined(ICK_DISABLE_UNIQUE_ARRAY)\n"
+               "#define ICK_INDUCTION_ACCESS(type,a,v,member,write) ICK_UNIQUE_ARRAY_ACCESS(type,&(a),v,write)\n"
+                "#else\n#define ICK_INDUCTION_ACCESS(type,a,v,member,write) (&(a).data.member[(v)-1])\n#endif\n"
+               "#if defined(__GNUC__) && !defined(ICK_DISABLE_INDUCTION) && !defined(ICK_DISABLE_UNIQUE_ARRAY)\n"
+               "static __inline__ unsigned ick_fixed_index(unsigned v,unsigned limit) {"
+               "if (!v || v>limit) ick_lose(IE241,ick_lineno,(const char*)0); return v-1; }\n"
+               "#define ICK_FIXED_ACCESS(type,a,v,member,write,limit) (&(a).data.member[ick_fixed_index(v,limit)])\n"
+               "#else\n#define ICK_FIXED_ACCESS(type,a,v,member,write,limit) ICK_UNIQUE_ARRAY_ACCESS(type,&(a),v,write)\n#endif\n");
 	   if(opoverused)
 	     emitslatproto(ofp);
 	   break;

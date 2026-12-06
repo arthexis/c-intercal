@@ -46,6 +46,11 @@ def main():
                 alt=d/'snapshot-loop-disabled'
                 compile_command(['gcc','-O2','-DICK_DISABLE_LOCAL_SNAPSHOT','-DICK_DISABLE_INLINE_ARRAY','-DICK_DISABLE_LOOP_BOUNDS','-I'+str(tree),str(c),str(tree/'libick.a'),'-o',str(alt)],d)
                 commands['snapshot-loop-disabled']=[str(alt),'+wimpmode']
+            if name=='native':
+                alt=d/'induction-disabled'
+                compile_command(['gcc','-O2','-DICK_DISABLE_INDUCTION','-I'+str(tree),str(c),str(tree/'libick.a'),'-o',str(alt)],d)
+                commands['induction-disabled']=[str(alt),'+wimpmode']
+                report['induction_sites']={k:c.read_text().count(k) for k in ('ICK_SHALLOW(ick_nextindex','proved binary branch','proved affine induction bounds','proved induction overflow range','proved fixed shape','proved dead scalar store')}
             if name=='native' and a.case in ('arrays','sieve'):
                 assert 'proved snapshot-free' in c.read_text()
                 alt=d/'unique-disabled'

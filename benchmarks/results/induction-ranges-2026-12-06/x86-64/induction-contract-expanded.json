@@ -1,0 +1,86 @@
+[
+  {
+    "case": "unit-stride",
+    "ranges": 2,
+    "shallow": 12,
+    "dead": 0,
+    "exit": 0
+  },
+  {
+    "case": "stride-two",
+    "ranges": 2,
+    "shallow": 12,
+    "dead": 0,
+    "exit": 0
+  },
+  {
+    "case": "short-array",
+    "ranges": 0,
+    "shallow": 12,
+    "dead": 0,
+    "exit": 241
+  },
+  {
+    "case": "zero-count",
+    "ranges": 0,
+    "shallow": 12,
+    "dead": 0,
+    "exit": 241
+  },
+  {
+    "case": "overflow-index",
+    "ranges": 0,
+    "shallow": 12,
+    "dead": 0,
+    "exit": 0
+  },
+  {
+    "case": "alternate-entry",
+    "ranges": 0,
+    "shallow": 12,
+    "dead": 0,
+    "exit": 241
+  },
+  {
+    "case": "nonbinary-resume",
+    "ranges": 0,
+    "shallow": 0,
+    "dead": 0,
+    "exit": 120
+  },
+  {
+    "case": "deep-stack",
+    "ranges": 0,
+    "shallow": 0,
+    "dead": 0,
+    "exit": 123
+  },
+  {
+    "case": "dead-store",
+    "ranges": 0,
+    "shallow": 0,
+    "dead": 1,
+    "exit": 0
+  },
+  {
+    "case": "live-store",
+    "ranges": 0,
+    "shallow": 0,
+    "dead": 0,
+    "exit": 0
+  },
+  {
+    "case": "ignored",
+    "ranges": 0,
+    "shallow": 0,
+    "dead": 0,
+    "exit": 0
+  },
+  {
+    "case": "rebind",
+    "ranges": 0,
+    "shallow": 0,
+    "dead": 0,
+    "exit": 0
+  }
+]

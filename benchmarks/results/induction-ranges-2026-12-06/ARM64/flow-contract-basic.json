@@ -1,0 +1,65 @@
+[
+  {
+    "case": "empty-return",
+    "sites": [
+      2
+    ],
+    "exit": 0,
+    "lines": 1,
+    "diagnostic": null
+  },
+  {
+    "case": "direct-jump",
+    "sites": [
+      1
+    ],
+    "exit": 0,
+    "lines": 1,
+    "diagnostic": null
+  },
+  {
+    "case": "branch-one",
+    "sites": [
+      3
+    ],
+    "exit": 0,
+    "lines": 2,
+    "diagnostic": null
+  },
+  {
+    "case": "branch-two",
+    "sites": [
+      3
+    ],
+    "exit": 0,
+    "lines": 1,
+    "diagnostic": null
+  },
+  {
+    "case": "branch-three",
+    "sites": [
+      3
+    ],
+    "exit": 0,
+    "lines": 1,
+    "diagnostic": null
+  },
+  {
+    "case": "branch-zero",
+    "sites": [
+      3
+    ],
+    "exit": 109,
+    "lines": 0,
+    "diagnostic": "ICL621I"
+  },
+  {
+    "case": "branch-underflow",
+    "sites": [
+      3
+    ],
+    "exit": 120,
+    "lines": 0,
+    "diagnostic": "ICL632I"
+  }
+]
