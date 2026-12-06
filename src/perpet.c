@@ -1663,7 +1663,7 @@ static unsigned char *compact_syslib_live;
 static void compact_syslib_analyse(void)
 {
   const char *opt=getenv("ICK_EXPERIMENTAL_COMPACT_SYSLIB");
-  int n=0,i,j,changed=1;
+  int n=0,i,j,head=0,tail=0,*queue;
   unsigned char *live;
   free(compact_syslib_live); compact_syslib_live=NULL;
   if (!opt || strcmp(opt,"1") || !native_arithmetic_prefix ||
@@ -1686,21 +1686,25 @@ static void compact_syslib_analyse(void)
         (!t->u.target || t->u.target>(unsigned)n)) return;
   }
   live=calloc((size_t)n,1);
-  if (!live) return;
-  memset(live,1,(size_t)native_flow_prefix);
-  while (changed) {
-    changed=0;
-    for (i=0;i<n;++i) if (live[i]) {
-      tuple *t=tuples+i;
-      if (t->type==NEXT) j=(int)t->nexttarget-1;
-      else if (t->type==ABSTAIN || t->type==REINSTATE) j=(int)t->u.target-1;
-      else j=-1;
-      if (j>=0 && j<n && !live[j]) {live[j]=1;changed=1;}
-      if (i+1<n && !live[i+1] &&
-          !((t->type==RESUME || t->type==GIVE_UP) &&
-            native_flow_ordinary(t))) {live[i+1]=1;changed=1;}
-    }
+  queue=malloc((size_t)n*sizeof *queue);
+  if (!live || !queue) { free(live); free(queue); return; }
+  /* Same closure as the former repeated full scan. Each tuple enters
+   * the bounded worklist once, irrespective of backedges or recursion. */
+  for (i=0;i<native_flow_prefix;++i) {
+    live[i]=1; queue[tail++]=i;
   }
+  while (head<tail) {
+    tuple *t;
+    i=queue[head++]; t=tuples+i;
+    if (t->type==NEXT) j=(int)t->nexttarget-1;
+    else if (t->type==ABSTAIN || t->type==REINSTATE) j=(int)t->u.target-1;
+    else j=-1;
+    if (j>=0 && j<n && !live[j]) {live[j]=1;queue[tail++]=j;}
+    if (i+1<n && !live[i+1] &&
+        !((t->type==RESUME || t->type==GIVE_UP) &&
+          native_flow_ordinary(t))) {live[i+1]=1;queue[tail++]=i+1;}
+  }
+  free(queue);
   compact_syslib_live=live;
 }
 static void run_optimiser(void)
