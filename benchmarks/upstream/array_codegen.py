@@ -34,6 +34,10 @@ def main():
       ("input",prog(["DO ,1 <- #2","DO ,1 SUB #1 <- #7","DO STASH ,1",
         "DO WRITE IN ,1","DO RETRIEVE ,1","DO READ OUT ,1 SUB #1"]),True,b"7\n",None)]
     cases += [
+      ("page-proven-read",prog(["DO ,1 <- #32769","DO ,1 SUB #2049 <- #8","DO STASH ,1",
+        "DO .11 <- ,1 SUB #2049","DO ,1 SUB #2049 <- #9","DO .12 <- ,1 SUB #2049",
+        "DO RETRIEVE ,1","DO READ OUT .11 + .12 + ,1 SUB #2049"]),
+        True,b"8\n9\n8\n",None),
       ("page-boundary",prog(["DO ,1 <- #32769","DO ,1 SUB #2048 <- #7",
         "DO ,1 SUB #2049 <- #8","DO ,1 SUB #32769 <- #9","DO STASH ,1",
         "DO ,1 SUB #2048 <- #10","DO ,1 SUB #2049 <- #11","DO ,1 SUB #32769 <- #12",
@@ -68,7 +72,7 @@ def main():
           q=subprocess.run([str(exe),"+wimpmode"],input=b"AB",cwd=d,capture_output=True,timeout=30)
           results.append((q.returncode,q.stdout,q.stderr,"ick_array_adaptive_enable();" in s,s.count("/* proven array bounds */")))
         off,on,disabled,paged,paged_disabled=results
-        if off[:3]!=on[:3] or off[:3]!=disabled[:3] or off[:3]!=paged[:3] or off[:3]!=paged_disabled[:3] or off[3] or on[3]!=admit or (expected is not None and (on[0] or on[1]!=expected)) or (error and error not in on[2]) or (name=="bounds" and not on[4]):
+        if off[:3]!=on[:3] or off[:3]!=disabled[:3] or off[:3]!=paged[:3] or off[:3]!=paged_disabled[:3] or off[3] or on[3]!=admit or (expected is not None and (on[0] or on[1]!=expected)) or (error and error not in on[2]) or (name in ("bounds","page-proven-read") and not on[4]):
             raise RuntimeError(f"{name}: {results!r}")
         row=dict(case=name,admitted=on[3],proven_reads=on[4],exit=on[0],lines=len(on[1].splitlines()));print(row,flush=True);rows.append(row)
     a.output.write_text(json.dumps(rows,indent=2)+"\n")
