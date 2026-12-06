@@ -39,6 +39,16 @@ def main():
     with tempfile.TemporaryDirectory(prefix="ick-audit-") as tmp:
         d=Path(tmp);objects=[];san=["-fsanitize=address,undefined","-fno-sanitize-recover=all","-fno-omit-frame-pointer","-g","-no-pie"]
         if a.sanitize:
+            # Independent instrumentation controls: use volatile values
+            # to prevent the optimizer from removing the invalid accesses.
+            for name,body,marker in (
+                ("asan","volatile int i=4; int *p=malloc(4*sizeof(int)); p[i]=7; printf(\"%d\\n\",p[i]); free(p);","AddressSanitizer"),
+                ("ubsan","volatile int i=INT_MAX; printf(\"%d\\n\",i+1);","runtime error: signed integer overflow")):
+                src=d/(name+".c");exe=d/name
+                src.write_text("#include <stdlib.h>\n#include <stdio.h>\n#include <limits.h>\nint main(void){"+body+"return 0;}\n")
+                compile_command(["gcc","-O1","-fsanitize="+("address" if name=="asan" else "undefined"),*san[1:],str(src),"-o",str(exe)],d)
+                q=subprocess.run([str(exe)],capture_output=True,timeout=10,env=dict(os.environ,ASAN_OPTIONS="detect_leaks=0:halt_on_error=1",UBSAN_OPTIONS="halt_on_error=1"))
+                assert q.returncode and marker.encode() in q.stderr,(name,q)
             for name in ("cesspool","fiddle"):
                 o=d/(name+".o");compile_command(["gcc","-O1",*san,"-fcommon","-DHAVE_CONFIG_H","-DICK_HAVE_STDINT_H=1","-I"+str(tree),"-I"+str(tree/"src"),"-c",str(tree/"src"/(name+".c")),"-o",str(o)],d);objects.append(str(o))
         for seed in range(a.start,a.start+a.seeds):

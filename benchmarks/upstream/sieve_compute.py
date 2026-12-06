@@ -32,10 +32,17 @@ void __wrap_ick_pout(unsigned v) { if(!count) atexit(finish); ++count; sum+=v; h
                 extra=[str(wrapper),"-Wl,--wrap=ick_pout"] if output=="digest" else []
                 compile_command(["gcc","-O2",*flags,"-I"+str(tree),str(f.with_suffix(".c")),*extra,str(tree/"libick.a"),"-o",str(exe)],d)
                 modes[key]=([str(exe),"+wimpmode"],digest if output=="digest" else oracle)
+        baseline=(ROOT/"benchmarks/baseline.c").read_text()
+        needle='if (!a[i]) printf("%u\\n", i);'
+        assert needle in baseline
+        for output,code in (("normal",baseline),("flushed",baseline.replace(needle,'if (!a[i]) { printf("%u\\n", i); fflush(stdout); }')),("digest","extern void __wrap_ick_pout(unsigned);\n"+baseline.replace(needle,'if (!a[i]) __wrap_ick_pout(i);'))):
+            key="c-"+output;src=d/(key+".c");exe=d/key;src.write_text(code)
+            compile_command(["gcc","-O2",str(src),*([str(wrapper)] if output=="digest" else []),"-o",str(exe)],d)
+            modes[key]=([str(exe),"sieve","65536"],digest if output=="digest" else oracle)
         samples={k:[] for k in modes}
         for i in range(7):
             keys=list(modes)
-            for k in keys[i%4:]+keys[:i%4]:
+            for k in keys[i%len(keys):]+keys[:i%len(keys)]:
                 cmd,want=modes[k];out,s=run(cmd,d,30,d/"measure");assert out==want,(k,out[:100]);samples[k].append(s)
         rows=[dict(mode=k,samples=v,median_cpu_seconds=statistics.median(s["cpu_seconds"] for s in v)) for k,v in samples.items()]
         a.output.write_text(json.dumps(dict(architecture=os.uname().machine,digest=digest.decode(),results=rows),indent=2)+"\n")

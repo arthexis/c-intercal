@@ -10,11 +10,12 @@ def timed(cmd,d,env):
     return (time.perf_counter_ns()-start)/1e6
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--stock",type=Path,required=True);p.add_argument("--tree",type=Path,required=True);p.add_argument("--previous",type=Path,required=True);p.add_argument("--output",type=Path,required=True);p.add_argument("--codegen-only",action="store_true");a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--stock",type=Path,required=True);p.add_argument("--tree",type=Path,required=True);p.add_argument("--previous",type=Path,required=True);p.add_argument("--output",type=Path,required=True);p.add_argument("--case",action="append");p.add_argument("--codegen-only",action="store_true");a=p.parse_args()
     tree=a.tree.resolve();stock=a.stock.resolve();prior=a.previous.resolve();rows=[]
     with tempfile.TemporaryDirectory(prefix="ick-compile-") as tmp:
         d=Path(tmp);f=d/"program.i";c=d/"program.c";pp=d/"program.pp";obj=d/"program.o";exe=d/"program"
         for case,t in (("arithmetic",source("arithmetic",20000,batches=25)),("sieve",source("sieve",65536)),("fusion-stress",polite(["DO .11 <- #0"]+["DO .1 <- .11","DO .2 <- #1","DO (1009) NEXT","DO .11 <- .3"]*990+["DO READ OUT .11","DO GIVE UP"]))):
+            if a.case and case not in a.case:continue
             f.write_text(t);data={}
             modes=[("stock",stock,stock/"ick",["-b","-Of"]),("default",tree,tree/"ick",["-b","-Of"]),("previous",tree,prior,["-b","-OfN"]),("native",tree,tree/"ick",["-b","-OfN"])]
             for i in range(5):
