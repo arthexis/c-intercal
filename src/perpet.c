@@ -993,9 +993,67 @@ static void native_register_analyse(void)
           native_promoted[n->opcode==ick_TWOSPOT][n->constant]=0;
     }
 }
+/* Single-entry balanced regions with exactly one assignment.
+ * No transfers, nested snapshots, calls, or other observations inside.
+ * All other stash/retrieve sites for this variable reject admission. */
+static void native_snapshot_analyse(void)
+{
+  int i,j,count,slots=0,n=native_flow_prefix;
+  if (!native_edges || opoverused) return;
+  for (i=0;i+2<n && slots<32;++i) {
+    tuple *a=tuples+i,*b=a+1,*c=a+2,*t;
+    node *v,*w,*lhs,*idx;
+    unsigned long element=0;
+    if (a->type!=STASH || b->type!=GETS || c->type!=RETRIEVE ||
+        !native_flow_ordinary(a) || !native_flow_ordinary(b) ||
+        !native_flow_ordinary(c) || b->label || b->nextable ||
+        c->label || c->nextable) continue;
+    v=a->u.node; w=c->u.node; lhs=b->u.node->lval;
+    if (!v || !w || v->rval || w->rval ||
+        v->opcode!=w->opcode || v->constant!=w->constant) continue;
+    if (v->opcode==ick_TAIL || v->opcode==ick_HYBRID) {
+      if (lhs->opcode!=SUB || !lhs->rval || lhs->rval->rval ||
+          lhs->lval->opcode!=v->opcode ||
+          lhs->lval->constant!=v->constant) continue;
+      idx=lhs->rval->lval;
+      if (!idx || (idx->opcode!=MESH && idx->opcode!=MESH32) ||
+          !idx->constant || idx->constant>65535UL) continue;
+      element=idx->constant;
+    } else if (v->opcode!=ick_ONESPOT && v->opcode!=ick_TWOSPOT)
+      continue;
+    else if (lhs->opcode!=v->opcode || lhs->constant!=v->constant)
+      continue;
+    count=0;
+    for (t=tuples;t->type;++t)
+      if (t->type==STASH || t->type==RETRIEVE)
+        for (w=t->u.node;w;w=w->rval)
+          if (w->opcode==v->opcode && w->constant==v->constant) ++count;
+    if (count!=2) continue;
+    for (j=0;j<3;++j) {
+      struct native_flow_edge *e=native_edges+i+j;
+      e->snapshot_kind=j+1; e->snapshot_site=i;
+      e->snapshot_type=v->opcode; e->snapshot_index=v->constant;
+      e->snapshot_element=element;
+    }
+    ++slots;
+  }
+}
 static void native_register_declarations(FILE *fp)
 {
   int type,i;
+  if (native_edges) {
+    fprintf(fp,"#ifdef ICK_DISABLE_LOCAL_SNAPSHOT\n#define ICK_LOCAL_SNAPSHOT_ACCESS(p,f) (f)\n#else\n#define ICK_LOCAL_SNAPSHOT_ACCESS(p,f) ((p)?(void*)(p):(f))\n#endif\n");
+  }
+  if (native_edges)
+    for (i=0;i<native_flow_prefix;++i) {
+      struct native_flow_edge *e=native_edges+i;
+      if (e->snapshot_kind==1) {
+        const char *t=(e->snapshot_type==ick_TAIL || e->snapshot_type==ick_ONESPOT)?"ick_type16":"ick_type32";
+        fprintf(fp,"#ifndef ICK_DISABLE_LOCAL_SNAPSHOT\n    %s ick_saved%d=0;\n",t,i);
+        if (e->snapshot_element) fprintf(fp,"    %s *ick_savedptr%d=NULL;\n",t,i);
+        fprintf(fp,"#endif\n");
+      }
+    }
   if (native_arithmetic_prefix)
     fprintf(fp,"#ifdef ICK_DISABLE_SCALAR_DATAFLOW\n#define ICK_DF_GUARD(x) (x)\n#define ICK_DF_ALIAS(c,d,f) (f)\n#else\n#define ICK_DF_GUARD(x) 1\n#define ICK_DF_ALIAS(c,d,f) ((c)?(d):(f))\n#endif\n");
   for (type=0;type<2;++type)
@@ -1139,6 +1197,7 @@ static void run_optimiser(void)
   native_register_analyse();
   native_array_analyse();
   native_flow_analyse();
+  native_snapshot_analyse();
 }
 
 

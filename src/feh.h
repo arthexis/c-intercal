@@ -42,6 +42,8 @@ extern bool native_plain_scalar(const node *np);
 struct native_flow_edge {
   int kind, dest, opcode;
   int safe_overflow;
+  int snapshot_kind, snapshot_site, snapshot_type;
+  unsigned long snapshot_index, snapshot_element;
   int array_type;
   unsigned long array_index, array_limit;
   unsigned long value;
