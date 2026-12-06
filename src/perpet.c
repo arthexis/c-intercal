@@ -1663,11 +1663,19 @@ static unsigned char *compact_syslib_live;
 static void compact_syslib_analyse(void)
 {
   const char *opt=getenv("ICK_EXPERIMENTAL_COMPACT_SYSLIB");
+  const char *alias_opt=getenv("ICK_EXPERIMENTAL_COMPACT_ALIASES");
   int n=0,i,j,head=0,tail=0,*queue;
   unsigned char *live;
   free(compact_syslib_live); compact_syslib_live=NULL;
   if (!opt || strcmp(opt,"1") || !native_arithmetic_prefix ||
-      native_arithmetic_prefix!=native_flow_prefix || opoverused) return;
+      native_arithmetic_prefix!=native_flow_prefix ||
+      (opoverused && (!alias_opt || strcmp(alias_opt,"1")))) return;
+  /* native_prefix admitted only scalar-to-scalar SLAT expressions,
+   * no computed transfers, external callbacks, or dynamic labels.
+   * Rebinding changes data access, not the static NEXT target set.
+   * Keep every user tuple and the complete reachable library closure.
+   * The existing alias-aware guards and original runtime accessors
+   * are not changed by this separately enabled emission experiment. */
   while (tuples[n].type) ++n;
   if (n<=native_flow_prefix || n>65535) return;
   for (i=native_flow_prefix;i<n;++i) {
