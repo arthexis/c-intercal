@@ -1,0 +1,108 @@
+"""Research-only Linux/GCC object cache, trusted local toolchain/workspace."""
+import hashlib,os,platform,re,shutil,sqlite3,stat,subprocess,tempfile
+from pathlib import Path
+from object_cache import digest
+class PersistentCache:
+    def __init__(self,root,limit=16,max_bytes=64*1024*1024):
+        self.root=Path(root).absolute()
+        self.root.mkdir(mode=0o700,exist_ok=True)
+        st=self.root.lstat()
+        if not stat.S_ISDIR(st.st_mode) or st.st_uid!=os.getuid() or st.st_mode&0o077:
+            raise ValueError("cache directory must be private and owned")
+        if limit<1 or max_bytes<1:raise ValueError("invalid capacity")
+        self.gcc=str(Path(shutil.which("gcc",path="/usr/bin:/bin")).resolve())
+        self.env={"PATH":"/usr/bin:/bin","LC_ALL":"C","TZ":"UTC"}
+        self.limit=limit;self.max_bytes=max_bytes
+        self.identity,self.manifest=self.fingerprint()
+        self.db=sqlite3.connect(self.root/"objects.sqlite",timeout=10,isolation_level=None)
+        self.db.execute("PRAGMA busy_timeout=10000")
+        self.db.execute("PRAGMA synchronous=FULL")
+        self.db.execute("PRAGMA auto_vacuum=FULL")
+        self.db.execute("CREATE TABLE IF NOT EXISTS objects (key TEXT PRIMARY KEY, sha TEXT, data BLOB, touched INTEGER)")
+        self.db.execute("CREATE TABLE IF NOT EXISTS clock (id INTEGER PRIMARY KEY CHECK(id=1), tick INTEGER)")
+        self.db.execute("INSERT OR IGNORE INTO clock VALUES(1,0)")
+        self.db.execute("CREATE TABLE IF NOT EXISTS policy (id INTEGER PRIMARY KEY CHECK(id=1), entries INTEGER, bytes INTEGER)")
+        self.db.execute("INSERT OR IGNORE INTO policy VALUES(1,?,?)",(limit,max_bytes))
+        if self.db.execute("SELECT entries,bytes FROM policy WHERE id=1").fetchone()!=(limit,max_bytes):
+            self.db.close();raise ValueError("cache capacity policy mismatch")
+    def call(self,args,cwd=None,data=None):
+        return subprocess.run([self.gcc,*args],cwd=cwd,input=data,env=self.env,capture_output=True,check=True,timeout=60)
+    def fingerprint(self):
+        # Fixed flags, no plugins/LTO/custom specs; immutable during session.
+        manifest={}
+        def add(p):
+            p=Path(p).resolve(strict=True)
+            if str(p) not in manifest:
+                with p.open("rb") as f:
+                    h=hashlib.sha256()
+                    for chunk in iter(lambda:f.read(1024*1024),b""):h.update(chunk)
+                manifest[str(p)]=h.hexdigest()
+            return p
+        tools=[self.gcc]
+        for name in ("cc1","as","collect2","ld"):
+            v=self.call(["-print-prog-name="+name]).stdout.decode().strip()
+            tools.append(v if "/" in v else shutil.which(v,path=self.env["PATH"]))
+        for tool in tools:
+            p=add(tool)
+            q=subprocess.run(["/usr/bin/ldd",str(p)],env=self.env,capture_output=True,text=True,timeout=20)
+            if q.returncode and "not a dynamic executable" not in q.stderr+q.stdout:
+                raise ValueError("unresolved tool dependencies")
+            if "not found" in q.stdout:raise ValueError("missing shared dependency")
+            for lib in re.findall(r"(?:=>\s+|^\s*)(/[^\s]+)",q.stdout,re.M):add(lib)
+        for name in ("specs","libgcc.a"):
+            v=self.call(["-print-file-name="+name]).stdout.decode().strip()
+            if v!=name:add(v)
+        metadata=[platform.machine(),platform.system(),self.env,digest(Path(__file__).read_bytes())]
+        for opt in ("-v","-dumpspecs","-dumpmachine","-dumpfullversion","-print-search-dirs"):
+            q=self.call([opt]);metadata.append((opt,q.stdout.hex(),q.stderr.hex()))
+        return digest(repr((sorted(manifest.items()),metadata)).encode()),manifest
+    def close(self):self.db.close()
+    def lookup(self,key):
+        try:
+            self.db.execute("BEGIN IMMEDIATE")
+            row=self.db.execute("SELECT sha,data FROM objects WHERE key=?",(key,)).fetchone()
+            if row and digest(row[1])==row[0]:
+                self.db.execute("UPDATE clock SET tick=tick+1 WHERE id=1")
+                self.db.execute("UPDATE objects SET touched=(SELECT tick FROM clock) WHERE key=?",(key,))
+                data=row[1]
+            else:
+                self.db.execute("DELETE FROM objects WHERE key=?",(key,));data=None
+            self.db.execute("COMMIT");return data
+        except sqlite3.Error:
+            if self.db.in_transaction:self.db.rollback()
+            return None
+    def publish(self,key,data):
+        if len(data)>min(self.max_bytes,8*1024*1024):return
+        try:
+            self.db.execute("BEGIN IMMEDIATE")
+            self.db.execute("UPDATE clock SET tick=tick+1 WHERE id=1")
+            self.db.execute("INSERT OR REPLACE INTO objects VALUES(?,?,?,(SELECT tick FROM clock))",(key,digest(data),data))
+            while True:
+                n,size=self.db.execute("SELECT count(*),coalesce(sum(length(data)),0) FROM objects").fetchone()
+                if n<=self.limit and size<=self.max_bytes:break
+                self.db.execute("DELETE FROM objects WHERE key=(SELECT key FROM objects ORDER BY touched,key LIMIT 1)")
+            self.db.execute("COMMIT")
+        except sqlite3.Error:
+            if self.db.in_transaction:self.db.rollback()
+    def build(self,cwd,source,include,library,exe,level="-Og",reuse=True):
+        if level not in ("-Og","-O0","-O1","-O2"):raise ValueError("unsupported flags")
+        cwd=Path(cwd).resolve();exe=Path(exe).absolute()
+        exe.unlink(missing_ok=True)
+        pre=self.call([level,"-E","-I"+str(include),str(source)],cwd)
+        data=pre.stdout
+        key=digest(repr(("ick-object-v1",self.identity,str(cwd),level)).encode()+b"\0"+data)
+        objdata=self.lookup(key) if reuse else None
+        hit=objdata is not None
+        # Fixed stdin name, deterministic seed, per-invocation object and link
+        # paths. No generated-C identifier rewriting or shared scratch files.
+        with tempfile.TemporaryDirectory(prefix=".ick-object-",dir=exe.parent) as tmp:
+            obj=Path(tmp)/"object.o";out=Path(tmp)/"program"
+            diag=pre.stderr
+            if hit:obj.write_bytes(objdata)
+            else:
+                q=self.call([level,"-frandom-seed="+key,"-x","cpp-output","-c","-","-o",str(obj)],cwd,data)
+                diag+=q.stderr
+                if reuse and not q.stderr and not q.stdout:self.publish(key,obj.read_bytes())
+            q=self.call([str(obj),str(library),"-o",str(out)],cwd)
+            os.replace(out,exe)
+            return hit,diag+q.stderr

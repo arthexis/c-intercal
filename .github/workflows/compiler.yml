@@ -97,6 +97,15 @@ jobs:
           python3 benchmarks/upstream/compact_alias_contract.py --stock "$RUNNER_TEMP/build/stock" --tree "$tree" --sanitized "$RUNNER_TEMP/sanitized" --output "$RUNNER_TEMP/results/compact-alias-contract.json"
           python3 benchmarks/upstream/cache_contract.py > "$RUNNER_TEMP/results/object-cache-contract.json"
           python3 benchmarks/upstream/cache_bench.py --tree "$tree" --output "$RUNNER_TEMP/results/cache-latency.json"
+      - name: Stable callback identities and persistent object cache
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          tree="$RUNNER_TEMP/build/candidate"
+          python3 benchmarks/upstream/stable_callback_contract.py --tree "$tree" --sanitized "$RUNNER_TEMP/sanitized" --output "$RUNNER_TEMP/results/stable-callbacks.json"
+          ICK_EXPERIMENTAL_STABLE_CALLBACKS=1 python3 benchmarks/upstream/compact_alias_contract.py --tree "$tree" --stock "$RUNNER_TEMP/build/stock" --sanitized "$RUNNER_TEMP/sanitized" --output "$RUNNER_TEMP/results/stable-alias-contract.json"
+          python3 benchmarks/upstream/persistent_cache_contract.py > "$RUNNER_TEMP/results/persistent-cache-contract.json"
+          python3 benchmarks/upstream/cache_bench.py --tree "$tree" --persistent --stable-callbacks --output "$RUNNER_TEMP/results/persistent-cache-latency.json"
+          python3 benchmarks/upstream/cache_bench.py --tree "$tree" --persistent --stable-callbacks --reopen --case alias --mode compact-warm --output "$RUNNER_TEMP/results/persistent-cache-reopen.json"
       - name: Verified performance measurements
         if: always() && steps.build.outcome == 'success'
         run: |
