@@ -1,0 +1,146 @@
+[
+  {
+    "case": "locals-join",
+    "exit": 0,
+    "lines": 4,
+    "locals": 3,
+    "guards": 10,
+    "ranges": 0,
+    "aliases": 0
+  },
+  {
+    "case": "stash-local-exclusion",
+    "exit": 0,
+    "lines": 3,
+    "locals": 1,
+    "guards": 10,
+    "ranges": 0,
+    "aliases": 0
+  },
+  {
+    "case": "checked-proofs",
+    "exit": 0,
+    "lines": 3,
+    "locals": 0,
+    "guards": 30,
+    "ranges": 3,
+    "aliases": 0
+  },
+  {
+    "case": "overflow-join",
+    "exit": 0,
+    "lines": 0,
+    "locals": 0,
+    "guards": 10,
+    "ranges": 0,
+    "aliases": 0
+  },
+  {
+    "case": "overflow-multiply",
+    "exit": 0,
+    "lines": 0,
+    "locals": 0,
+    "guards": 10,
+    "ranges": 0,
+    "aliases": 0
+  },
+  {
+    "case": "depth80",
+    "exit": 123,
+    "lines": 0,
+    "locals": 0,
+    "guards": 10,
+    "ranges": 0,
+    "aliases": 0
+  },
+  {
+    "case": "alias-rebind-stash",
+    "exit": 0,
+    "lines": 7,
+    "locals": 0,
+    "guards": 10,
+    "ranges": 0,
+    "aliases": 2
+  },
+  {
+    "case": "alias-chain-rebind",
+    "exit": 0,
+    "lines": 6,
+    "locals": 0,
+    "guards": 10,
+    "ranges": 0,
+    "aliases": 1
+  },
+  {
+    "case": "alias-syslib-guard",
+    "exit": 0,
+    "lines": 3,
+    "locals": 0,
+    "guards": 20,
+    "ranges": 0,
+    "aliases": 12
+  },
+  {
+    "case": "alias-self-cycle",
+    "exit": 0,
+    "lines": 2,
+    "locals": 0,
+    "guards": 10,
+    "ranges": 0,
+    "aliases": 0
+  },
+  {
+    "case": "alias-ignore",
+    "exit": 0,
+    "lines": 5,
+    "locals": 0,
+    "guards": 0,
+    "ranges": 0,
+    "aliases": 0
+  },
+  {
+    "case": "alias-reverse-expression",
+    "exit": 0,
+    "lines": 5,
+    "locals": 0,
+    "guards": 0,
+    "ranges": 0,
+    "aliases": 0
+  },
+  {
+    "case": "alias-plain-transfers",
+    "exit": 0,
+    "lines": 5,
+    "locals": 0,
+    "guards": 10,
+    "ranges": 0,
+    "aliases": 1
+  },
+  {
+    "case": "alias-bound-guard-rebind",
+    "exit": 0,
+    "lines": 4,
+    "locals": 0,
+    "guards": 30,
+    "ranges": 0,
+    "aliases": 12
+  },
+  {
+    "case": "alias-wide-alias",
+    "exit": 0,
+    "lines": 3,
+    "locals": 0,
+    "guards": 10,
+    "ranges": 0,
+    "aliases": 1
+  },
+  {
+    "case": "backtracking",
+    "exit": 0,
+    "lines": 5040,
+    "locals": 0,
+    "guards": 0,
+    "ranges": 0,
+    "aliases": 0
+  }
+]

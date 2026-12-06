@@ -1,0 +1,64 @@
+{
+  "case": "sieve",
+  "iterations": 65536,
+  "architecture": "aarch64",
+  "load_average": [
+    1.126953125,
+    0.5830078125,
+    0.23046875
+  ],
+  "compiler_sha256": "27e6d3f92619a0a82e5bc5c5e928ab13f94ff8c9c10f593594e0d703f6a0712c",
+  "revision": "ddf75a19dc3ffb5f450160c716cfe8c4f3acb458",
+  "results": [
+    {
+      "mode": "before",
+      "samples": [
+        {
+          "wall_ns": 6248081,
+          "max_rss_kib": 1560,
+          "cpu_seconds": 0.006196
+        },
+        {
+          "wall_ns": 6165582,
+          "max_rss_kib": 1552,
+          "cpu_seconds": 0.006118
+        },
+        {
+          "wall_ns": 6354751,
+          "max_rss_kib": 1560,
+          "cpu_seconds": 0.006301
+        }
+      ],
+      "median_cpu_seconds": 0.006196,
+      "median_wall_ns": 6248081
+    },
+    {
+      "mode": "after",
+      "samples": [
+        {
+          "wall_ns": 4038086,
+          "max_rss_kib": 1560,
+          "cpu_seconds": 0.00399
+        },
+        {
+          "wall_ns": 4030994,
+          "max_rss_kib": 1560,
+          "cpu_seconds": 0.003986
+        },
+        {
+          "wall_ns": 4011683,
+          "max_rss_kib": 1552,
+          "cpu_seconds": 0.003969
+        }
+      ],
+      "median_cpu_seconds": 0.003986,
+      "median_wall_ns": 4030994
+    }
+  ],
+  "flow_sites": {
+    "1": 15,
+    "2": 0,
+    "3": 5,
+    "4": 0
+  }
+}
