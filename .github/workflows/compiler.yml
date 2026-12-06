@@ -106,6 +106,12 @@ jobs:
           python3 benchmarks/upstream/persistent_cache_contract.py > "$RUNNER_TEMP/results/persistent-cache-contract.json"
           python3 benchmarks/upstream/cache_bench.py --tree "$tree" --persistent --stable-callbacks --output "$RUNNER_TEMP/results/persistent-cache-latency.json"
           python3 benchmarks/upstream/cache_bench.py --tree "$tree" --persistent --stable-callbacks --reopen --case alias --mode compact-warm --output "$RUNNER_TEMP/results/persistent-cache-reopen.json"
+      - name: Reusable compiler session and frontend artifact reuse
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          tree="$RUNNER_TEMP/build/candidate"
+          python3 benchmarks/upstream/cache_session_contract.py --tree "$tree" --output "$RUNNER_TEMP/results/cache-session-contract.json"
+          python3 benchmarks/upstream/session_bench.py --tree "$tree" --output "$RUNNER_TEMP/results/cache-session-latency.json"
       - name: Verified performance measurements
         if: always() && steps.build.outcome == 'success'
         run: |

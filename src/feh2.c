@@ -81,6 +81,10 @@ void prepare_callback_ids(void)
   }
   callback_count=n;
 }
+bool stable_callback_ids_ready(void)
+{
+  return callback_count!=0;
+}
 static unsigned long callback_id(unsigned long address)
 {
   struct callback_identity key,*found;

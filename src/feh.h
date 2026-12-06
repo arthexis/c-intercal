@@ -15,6 +15,7 @@ extern void optimize(node *np);
 extern void emit(tuple *tn, FILE *fp);
 extern void emittextlines(FILE *fp);
 extern void prepare_callback_ids(void);
+extern bool stable_callback_ids_ready(void);
 extern void emitslatproto(FILE *fp); /* AIS: emit prototypes for /-functions */
 extern void emitslat(FILE* fp); /* AIS: emit bodies of /-functions */
 extern int  comefromsearch(tuple *tn, unsigned int index); /* AIS */
