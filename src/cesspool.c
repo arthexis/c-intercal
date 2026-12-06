@@ -370,7 +370,7 @@ struct shared_array {
   size_t refs;
   unsigned int type,index;
   unsigned long born;
-  int nested;
+  int nested,uncached;
 };
 static struct shared_array *shared_arrays[ICK_SHARED_BUCKETS];
 static int array_cow;
@@ -382,9 +382,9 @@ static unsigned descriptor_cached;
 static ick_stashbox *array_box_cache[ICK_ARRAY_META_LIMIT];
 static unsigned array_box_cached;
 
-static void descriptor_release(ick_array *a)
+static void descriptor_release(ick_array *a,int uncached)
 {
-  if (array_cow==2 && descriptor_cached<ICK_ARRAY_META_LIMIT)
+  if (array_cow==2 && !uncached && descriptor_cached<ICK_ARRAY_META_LIMIT)
     descriptor_cache[descriptor_cached++]=a;
   else free(a);
 }
@@ -399,7 +399,7 @@ void ick_array_adaptive_enable(void) { array_cow=2; }
 #define ICK_POLICY_SLOTS 256U
 struct array_policy {
   unsigned int type,index,probes;
-  int score;
+  int score,nested_score;
 };
 static struct array_policy policies[ICK_POLICY_SLOTS];
 static unsigned long array_epoch;
@@ -407,7 +407,7 @@ static struct array_policy *array_policy(unsigned int type,unsigned int index)
 {
   struct array_policy *p=policies+((index*33U+type)%ICK_POLICY_SLOTS);
   if (p->type!=type || p->index!=index) {
-    p->type=type; p->index=index; p->score=0; p->probes=0;
+    p->type=type; p->index=index; p->score=0; p->nested_score=0; p->probes=0;
   }
   return p;
 }
@@ -423,11 +423,18 @@ static int array_nested(unsigned int type,unsigned int index)
   }
   return 0;
 }
+static int array_uncached(unsigned int type,unsigned int index)
+{
+  return array_cow==2 && array_policy(type,index)->nested_score>=3;
+}
 static void array_observe(const struct shared_array *e,int mutation)
 {
   struct array_policy *p;
   if (array_cow!=2) return;
   p=array_policy(e->type,e->index);
+  if (mutation && e->nested) {
+    if (p->nested_score<8) ++p->nested_score;
+  } else if (!mutation && p->nested_score>0) --p->nested_score;
   if (mutation && !e->nested && e->refs==2 && array_epoch-e->born<=4UL) {
     if (p->score<4) ++p->score;
   } else if (p->score>0) --p->score;
@@ -465,10 +472,10 @@ static int array_share(const ick_array *a,unsigned int type,unsigned int index)
       /* Periodically reprobe so changed workloads can recover. */
       if (!nested && policy->score>=3 && (++policy->probes%16U)!=0) return 0;
     }
-    entry=array_cow==2 && shared_cached ? shared_cache[--shared_cached] : malloc(sizeof *entry);
+    entry=array_cow==2 && !array_uncached(type,index) && shared_cached ? shared_cache[--shared_cached] : malloc(sizeof *entry);
     if (!entry) return 0;
     entry->dims=a->dims; entry->refs=2; entry->next=NULL;
-    entry->type=type; entry->index=index; entry->born=array_epoch; entry->nested=nested; *p=entry;
+    entry->type=type; entry->index=index; entry->born=array_epoch; entry->nested=nested; entry->uncached=array_uncached(type,index); *p=entry;
   }
   return 1;
 }
@@ -481,7 +488,7 @@ static int array_unshare(const ick_array *a)
   entry=*p;
   if (--entry->refs==1) {
     *p=entry->next;
-    if (array_cow==2 && shared_cached<ICK_ARRAY_META_LIMIT)
+    if (array_cow==2 && !entry->uncached && shared_cached<ICK_ARRAY_META_LIMIT)
       shared_cache[shared_cached++]=entry;
     else free(entry);
   }
@@ -915,7 +922,7 @@ void ick_stash(unsigned int type, unsigned int index, void *from, ick_overop* oo
   dummyoo.set = (void (*)(ick_type32, void(*)()))NULL;
   if ((type == ick_ONESPOT || type == ick_TWOSPOT) && scalar_cached)
     sp = scalar_cache[--scalar_cached];
-  else if (array_cow==2 && (type==ick_TAIL || type==ick_HYBRID) && array_box_cached)
+  else if (array_cow==2 && (type==ick_TAIL || type==ick_HYBRID) && !array_uncached(type,index) && array_box_cached)
     sp=array_box_cache[--array_box_cached];
   else
     sp = (ick_stashbox*)malloc(sizeof(ick_stashbox));
@@ -938,7 +945,7 @@ void ick_stash(unsigned int type, unsigned int index, void *from, ick_overop* oo
     ick_array *a = (ick_array*)from;
     int prod;
     unsigned int i;
-    ick_first->save.a = array_cow==2 && descriptor_cached ? descriptor_cache[--descriptor_cached] : (ick_array*)malloc(sizeof(ick_array));
+    ick_first->save.a = array_cow==2 && !array_uncached(type,index) && descriptor_cached ? descriptor_cache[--descriptor_cached] : (ick_array*)malloc(sizeof(ick_array));
     if (ick_first->save.a == NULL) ick_lose(IE222, ick_lineno, (const char *)NULL);
     if (array_share(a,type,index)) { *ick_first->save.a=*a; return; }
     ick_first->save.a->rank = a->rank;
@@ -1001,7 +1008,7 @@ void ick_retrieve(void *to, unsigned int type, unsigned int index,
 	 expect Splint to figure out what's going on there, though, thus
 	 the annotations. */
       /*@-compdestroy@*/
-      descriptor_release(sp->save.a);
+      descriptor_release(sp->save.a,array_uncached(type,index));
       /*@=compdestroy@*/
     }
   }
@@ -1012,13 +1019,13 @@ void ick_retrieve(void *to, unsigned int type, unsigned int index,
       if (type==ick_TAIL) free(sp->save.a->data.tail);
       else free(sp->save.a->data.hybrid);
     }
-    descriptor_release(sp->save.a);
+    descriptor_release(sp->save.a,array_uncached(type,index));
   }
   if ((type == ick_ONESPOT || type == ick_TWOSPOT) &&
       scalar_cached < ICK_SCALAR_CACHE_LIMIT)
     scalar_cache[scalar_cached++] = sp;
   else if (array_cow==2 && (type==ick_TAIL || type==ick_HYBRID) &&
-           array_box_cached<ICK_ARRAY_META_LIMIT)
+           !array_uncached(type,index) && array_box_cached<ICK_ARRAY_META_LIMIT)
     array_box_cache[array_box_cached++]=sp;
   else
     free(sp);
