@@ -43,7 +43,7 @@ LICENSE TERMS
 int emitlineno;   /* line number for errors encountered during emit */
 
 /*@-exportlocal@*/ /* the parser uses this */
-bool mark112 = 0; /* AIS: Mark the ick_next generated tuple for W112 */
+int mark112 = 0; /* AIS: Mark the ick_next generated tuple for W112 */
 /*@=exportlocal@*/
 
 /* AIS: From perpet.c */
