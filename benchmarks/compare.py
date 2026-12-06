@@ -51,6 +51,15 @@ def main():
                 compile_command(['gcc','-O2','-DICK_DISABLE_INDUCTION','-I'+str(tree),str(c),str(tree/'libick.a'),'-o',str(alt)],d)
                 commands['induction-disabled']=[str(alt),'+wimpmode']
                 report['induction_sites']={k:c.read_text().count(k) for k in ('ICK_SHALLOW(ick_nextindex','proved binary branch','proved affine induction bounds','proved induction overflow range','proved fixed shape','proved dead scalar store')}
+            if name=='native':
+                alt=d/'fusion'
+                compile_command(['gcc','-O2','-DICK_EXPERIMENTAL_FUSION','-I'+str(tree),str(c),str(tree/'libick.a'),'-o',str(alt)],d)
+                commands['fusion']=[str(alt),'+wimpmode']
+                report['fusion_sites']=c.read_text().count('experimental fused arithmetic block')
+                if a.case=='alias' and report['fusion_sites']:
+                    raise RuntimeError('overloaded negative control admitted')
+                if a.case in ('arithmetic','arrays','sieve') and not report['fusion_sites']:
+                    raise RuntimeError('fusion workload has no admitted sites')
             if name=='native' and a.case in ('arrays','sieve'):
                 assert 'proved snapshot-free' in c.read_text()
                 alt=d/'unique-disabled'
