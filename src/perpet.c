@@ -85,7 +85,12 @@ extern void yyrestart(FILE*);
 /* function created by yacc */
 extern int yyparse(void);
 
+/* Bison owns yydebug when the generated parser enables tracing. */
+#if YYDEBUG
+extern int yydebug;
+#else
 int yydebug;
+#endif
 
 /* compilation options */
 static bool syntax_metadata;

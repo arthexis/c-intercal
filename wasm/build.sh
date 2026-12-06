@@ -25,7 +25,7 @@ emcc -O0 -fno-common -Wno-implicit-function-declaration -I. -Isrc \
   --embed-file "$work/data@/ick-data" -o "$out/ick.mjs"
 mkdir -p "$out/runtime"
 # Runtime objects use the same wasi-libc sysroot as in-browser Clang.
-for src in src/cesspool.c src/numerals.c src/ick_lose.c src/fiddle.c \
+for src in src/cesspool.c src/ick_lose.c src/fiddle.c \
     src/arrgghh.c src/clc-cset.c src/uncommon.c atari.c baudot.c ebcdic.c latin1.c; do
   clang-18 --target=wasm32-wasi --sysroot="$work/sysroot" -fwasm-exceptions -mllvm -wasm-enable-sjlj -O1 -fno-common \
     -Wno-implicit-function-declaration -I. -Isrc -DICK_HAVE_STDINT_H=1 \
