@@ -2159,6 +2159,44 @@ void emit(tuple *tn, FILE *fp)
     switch(tn->type)
     {
     case GETS:
+      if (array_fact && array_fact->fusion_label) {
+        unsigned int label=array_fact->fusion_label;
+        unsigned long ix[6],tx[5];
+        unsigned int found=0,j;
+        atom *v;
+        for (v=oblist;v<obdex;++v) {
+          if (v->type==ick_ONESPOT && v->extindex>=1 && v->extindex<=6) {
+            ix[v->extindex-1]=v->intindex;found|=1U<<(v->extindex-1);
+          }
+          if (v->type==ick_TWOSPOT && v->extindex>=1 && v->extindex<=5) {
+            tx[v->extindex-1]=v->intindex;found|=1U<<(v->extindex+5);
+          }
+        }
+        if (found==2047) {
+          fprintf(fp,"#ifndef ICK_DISABLE_FUSION\n/* proved fused arithmetic block */ {\n"
+              "unsigned long fa=(unsigned long)(");
+          prexpr(tn->u.node->rval,fp,0);
+          fprintf(fp,"), fb=(unsigned long)(");
+          prexpr((tn+1)->u.node->rval,fp,0);
+          fprintf(fp,");\nunsigned long fv=");
+          if (label==1040) fprintf(fp,"fb?fa/fb:0");
+          else fprintf(fp,"fa%c fb",label==1010?'-':(label==1030 || label==1039?'*':'+'));
+          fprintf(fp,";\nif (!ick_printflow && ICK_SHALLOW(ick_nextindex>=0 && ick_nextindex<=ick_MAXNEXT-32)");
+          for (j=0;j<6;++j)
+            if (!native_never_ignored(ick_ONESPOT,ix[j]))
+              fprintf(fp," && !ick_oneforget[%lu]",ix[j]);
+          for (j=0;j<5;++j)
+            if (!native_never_ignored(ick_TWOSPOT,tx[j]))
+              fprintf(fp," && !ick_twoforget[%lu]",tx[j]);
+          if (label==1000 || label==1030) fprintf(fp," && fv<=65535UL");
+          fprintf(fp,") {ick_onespots[%lu]=(ick_type16)fa; ick_onespots[%lu]=(ick_type16)fb; "
+                     "ick_onespots[%lu]=(ick_type16)fv; ",ix[0],ix[1],ix[2]);
+          if (label==1009 || label==1039)
+            fprintf(fp,"ick_onespots[%lu]=fv>65535UL?2:1; ",ix[3]);
+          prexpr((tn+3)->u.node->lval,fp,0);
+          fprintf(fp,"=(ick_type16)fv; goto NF%d;} }\n#endif\n",(int)(tn-tuples+4));
+        }
+      }
       if (array_fact && array_fact->dead_store) {
         fprintf(fp,"#ifdef ICK_DISABLE_INDUCTION\n/* proved dead scalar store */ ");
         prexpr(tn->u.node->lval,fp,1);

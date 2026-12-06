@@ -1494,6 +1494,38 @@ static void native_dead_store_analyse(void)
         !native_same(l,next)) native_edges[i].dead_store=1;
   }
 }
+/* Fuse setup / canonical NEXT / result transfer, preserving every
+ * visible library register. Only pure narrow input operands and a
+ * promoted result are admitted. Original tuples remain for fallback. */
+static void native_fusion_analyse(void)
+{
+  int i,j,k,a,b,ok;
+  if (!native_edges || !native_arithmetic_prefix || opoverused) return;
+  for (i=0;i+4<native_flow_prefix;++i) {
+    tuple *t=tuples+i,*u=t+1,*v=t+2,*w=t+3;
+    node *x,*y,*z;
+    unsigned int label=v->u.target;
+    if (t->type!=GETS || u->type!=GETS || v->type!=NEXT || w->type!=GETS ||
+        (label!=1000 && label!=1009 && label!=1010 &&
+         label!=1030 && label!=1039 && label!=1040)) continue;
+    if (!native_ext(t->u.node->lval,1) || !native_ext(u->u.node->lval,2) ||
+        !native_ext(w->u.node->rval,3)) continue;
+    x=t->u.node->rval; y=u->u.node->rval; z=w->u.node->lval;
+    if (z->opcode!=ick_ONESPOT || !native_local(z->opcode,z->constant) ||
+        !(native_literal(x) || (x->opcode==ick_ONESPOT && native_local(x->opcode,x->constant))) ||
+        !(native_literal(y) || (y->opcode==ick_ONESPOT && native_local(y->opcode,y->constant)))) continue;
+    ok=1;
+    for (j=i;j<i+4;++j) {
+      if (!native_edges[j].shallow || !native_flow_ordinary(tuples+j) ||
+          (j>i && (tuples[j].label || tuples[j].nextable))) ok=0;
+    }
+    for (k=0;k<native_flow_prefix && ok;++k) if (native_edges[k].shallow) {
+      if (!native_balanced_successors(k,&a,&b)) {ok=0;break;}
+      if ((a>i && a<i+4 && a!=k+1) || (b>i && b<i+4)) ok=0;
+    }
+    if (ok) {native_edges[i].fusion_label=label; i+=3;}
+  }
+}
 static void run_optimiser(void)
 {
   tuple *tp;
@@ -1524,6 +1556,7 @@ static void run_optimiser(void)
   native_shallow_analyse();
   native_induction_analyse();
   native_dead_store_analyse();
+  native_fusion_analyse();
 }
 
 
