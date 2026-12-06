@@ -1116,6 +1116,36 @@ static void native_snapshot_analyse(void)
     ++slots;
   }
 }
+/* These predicates are textual macros, not cached state: each call
+ * re-evaluates the original guards at the original sequence point. */
+static void native_shared_guards(FILE *fp)
+{
+  atom *v;
+  unsigned long ix[6],tx[5];
+  unsigned int found=0,j;
+  if (!native_arithmetic_prefix || opoverused ||
+      !getenv("ICK_EXPERIMENTAL_SHARED_GUARDS") ||
+      strcmp(getenv("ICK_EXPERIMENTAL_SHARED_GUARDS"),"1")) return;
+  for (v=oblist;v<obdex;++v) {
+    if (v->type==ick_ONESPOT && v->extindex>=1 && v->extindex<=6) {
+      ix[v->extindex-1]=v->intindex; found|=1U<<(v->extindex-1);
+    }
+    if (v->type==ick_TWOSPOT && v->extindex>=1 && v->extindex<=5) {
+      tx[v->extindex-1]=v->intindex; found|=1U<<(v->extindex+5);
+    }
+  }
+  if (found!=2047) return;
+  fprintf(fp,"#define ICK_SYSLIB_REGISTERS ");
+  for (j=0;j<6;++j) {
+    if (j) fprintf(fp," && ");
+    fprintf(fp,native_never_ignored(ick_ONESPOT,ix[j])?
+      "ICK_DF_GUARD(!ick_oneforget[%lu])":"!ick_oneforget[%lu]",ix[j]);
+  }
+  for (j=0;j<5;++j)
+    fprintf(fp,native_never_ignored(ick_TWOSPOT,tx[j])?
+      " && ICK_DF_GUARD(!ick_twoforget[%lu])":" && !ick_twoforget[%lu]",tx[j]);
+  fprintf(fp,"\n");
+}
 static void native_register_declarations(FILE *fp)
 {
   int type,i;
@@ -1136,6 +1166,7 @@ static void native_register_declarations(FILE *fp)
     }
   if (native_arithmetic_prefix)
     fprintf(fp,"#ifdef ICK_DISABLE_SCALAR_DATAFLOW\n#define ICK_DF_GUARD(x) (x)\n#define ICK_DF_ALIAS(c,d,f) (f)\n#else\n#define ICK_DF_GUARD(x) 1\n#define ICK_DF_ALIAS(c,d,f) ((c)?(d):(f))\n#endif\n");
+  native_shared_guards(fp);
   for (type=0;type<2;++type)
     for (i=0;i<(type?ntwospots:nonespots) && i<65536;++i)
       if (native_promoted[type][i])
@@ -1626,6 +1657,69 @@ static void native_overflow_induction(void)
     }
   }
 }
+/* Experimental compact emission, not a replacement arithmetic library.
+ * Start from EVERY user tuple (including native fallback calls). Preserve
+ * all potential NEXT targets and continuations, and abstention targets.
+ * RESUME can only consume a continuation created by a retained NEXT.
+ * Keep the original tuple numbering, line numbers and abstention arrays.
+ * Admission requires the byte-verified canonical library and no aliases
+ * or dynamic transfers; unknown library constructs reject pruning. */
+static unsigned char *compact_syslib_live;
+static void compact_syslib_analyse(void)
+{
+  const char *opt=getenv("ICK_EXPERIMENTAL_COMPACT_SYSLIB");
+  const char *alias_opt=getenv("ICK_EXPERIMENTAL_COMPACT_ALIASES");
+  int n=0,i,j,head=0,tail=0,*queue;
+  unsigned char *live;
+  free(compact_syslib_live); compact_syslib_live=NULL;
+  if (!opt || strcmp(opt,"1") || !native_arithmetic_prefix ||
+      native_arithmetic_prefix!=native_flow_prefix ||
+      (opoverused && (!alias_opt || strcmp(alias_opt,"1")))) return;
+  /* native_prefix admitted only scalar-to-scalar SLAT expressions,
+   * no computed transfers, external callbacks, or dynamic labels.
+   * Rebinding changes data access, not the static NEXT target set.
+   * Keep every user tuple and the complete reachable library closure.
+   * The existing alias-aware guards and original runtime accessors
+   * are not changed by this separately enabled emission experiment. */
+  while (tuples[n].type) ++n;
+  if (n<=native_flow_prefix || n>65535) return;
+  for (i=native_flow_prefix;i<n;++i) {
+    tuple *t=tuples+i;
+    if (t->ncomefrom || t->maybe || t->preproc || t->setweave ||
+        t->onceagainflag!=onceagain_NORMAL) return;
+    switch (t->type) {
+      case GETS: case NEXT: case RESUME: case FORGET: case STASH:
+      case RETRIEVE: case IGNORE: case REMEMBER: case ABSTAIN:
+      case REINSTATE: case GIVE_UP: case UNKNOWN: case SPLATTERED:
+        break;
+      default: return;
+    }
+    if (t->type==NEXT && (!t->nexttarget || t->nexttarget>(unsigned)n)) return;
+    if ((t->type==ABSTAIN || t->type==REINSTATE) &&
+        (!t->u.target || t->u.target>(unsigned)n)) return;
+  }
+  live=calloc((size_t)n,1);
+  queue=malloc((size_t)n*sizeof *queue);
+  if (!live || !queue) { free(live); free(queue); return; }
+  /* Same closure as the former repeated full scan. Each tuple enters
+   * the bounded worklist once, irrespective of backedges or recursion. */
+  for (i=0;i<native_flow_prefix;++i) {
+    live[i]=1; queue[tail++]=i;
+  }
+  while (head<tail) {
+    tuple *t;
+    i=queue[head++]; t=tuples+i;
+    if (t->type==NEXT) j=(int)t->nexttarget-1;
+    else if (t->type==ABSTAIN || t->type==REINSTATE) j=(int)t->u.target-1;
+    else j=-1;
+    if (j>=0 && j<n && !live[j]) {live[j]=1;queue[tail++]=j;}
+    if (i+1<n && !live[i+1] &&
+        !((t->type==RESUME || t->type==GIVE_UP) &&
+          native_flow_ordinary(t))) {live[i+1]=1;queue[tail++]=i+1;}
+  }
+  free(queue);
+  compact_syslib_live=live;
+}
 static void run_optimiser(void)
 {
   tuple *tp;
@@ -1658,6 +1752,7 @@ static void run_optimiser(void)
   native_dead_store_analyse();
   native_fusion_analyse();
   native_overflow_induction();
+  compact_syslib_analyse();
   /* Emit only labels referenced by a native edge, including optional
    * fusion and forced-fallback configurations. Original L/case labels
    * are independent and must not be removed. */
@@ -2192,8 +2287,11 @@ static void generate_code(FILE *ifp, FILE *ofp,
 	   break;
 
 	 case 'G':	/* degenerated code */
+           if (compact_syslib_live)
+             fprintf(ofp,"/* experimental compact canonical syslib */\n");
 	   for (tp = tuples, i = 0; tp->type; tp++, i++)
 	   {
+             if (compact_syslib_live && !compact_syslib_live[i]) continue;
 	     emit(tp, ofp);
 	     if (i == bugline)
 	       (void) fprintf(ofp, "    ick_lose(IE774, ick_lineno, "
