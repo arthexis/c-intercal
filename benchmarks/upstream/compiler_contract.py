@@ -82,7 +82,7 @@ def main():
     else:
         for path in sorted((HERE/"arithmetic-fixtures").glob("*.i")):
             fixtures.append((path.stem,path.read_text(),path.stem in ("overflow","multiply-overflow"),None,["-b","-Of"],"-lick"))
-        fixtures += [("alias",source("alias",20,batches=25),False,b"500\n",["-b","-Of"],"-lick")]
+        fixtures += [("alias",source("alias",20,batches=25),True,b"500\n",["-b","-Of"],"-lick")]
     rows=[]
     with tempfile.TemporaryDirectory(prefix="ick-contract-") as tmp:
         d=Path(tmp)

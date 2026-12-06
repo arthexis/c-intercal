@@ -23,3 +23,4 @@ for mode in '' --mixed; do
   test -z "$mode" || name=mixed
   python3 benchmarks/upstream/expanded_contract.py --ick "$candidate/ick" --include "$candidate" --lib "$candidate" --syslib "$candidate/pit/lib/syslib.i" $mode --output "$out/$name.json"
 done
+python3 benchmarks/upstream/alias_contract.py --ick "$candidate/ick" --include "$candidate" --lib "$candidate" --syslib "$candidate/pit/lib/syslib.i" --source "$candidate" --output "$out/alias-contract.json"

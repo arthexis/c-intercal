@@ -32,6 +32,7 @@ extern const char **enablers; /* AIS: so that there can be an element before the
 			         -1, just to cause a bit more confusion) */
 extern const assoc vartypes[];
 
+extern bool native_plain_scalar(const node *np);
 extern int native_arithmetic_prefix; /* eligible user tuple count */
 extern bool useprintflow; /* AIS */
 

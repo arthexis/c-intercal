@@ -128,6 +128,33 @@ bool opoverused;       /* Is operand overloading used? */
 
 static bool native_arithmetic; /* opt-in host arithmetic lowering */
 int native_arithmetic_prefix; /* eligible user tuple count, or zero */
+/* Internal scalar indices that may have their accessor replaced.
+ * A saved accessor can only originate from a SLAT in this closed program. */
+static unsigned char native_bound[2][65536];
+
+bool native_plain_scalar(const node *np)
+{
+  if (!native_arithmetic_prefix || !opoverused ||
+      (np->opcode!=ick_ONESPOT && np->opcode!=ick_TWOSPOT) ||
+      np->constant>=65536UL) return false;
+  return !native_bound[np->opcode==ick_TWOSPOT][np->constant];
+}
+
+static bool native_scan_bindings(const node *np)
+{
+  if (!np) return true;
+  if (np->opcode==SLAT) {
+    const node *v=np->lval;
+    if (!v || !np->rval ||
+        (v->opcode!=ick_ONESPOT && v->opcode!=ick_TWOSPOT) ||
+        v->constant>=65536UL ||
+        (np->rval->opcode!=ick_ONESPOT && np->rval->opcode!=ick_TWOSPOT))
+      return false;
+    native_bound[v->opcode==ick_TWOSPOT][v->constant]=1;
+  }
+  if (np->opcode==UNKNOWNOP || np->opcode==BACKSLAT) return false;
+  return native_scan_bindings(np->lval) && native_scan_bindings(np->rval);
+}
 static bool dooptimize;	/* do optimizations? (controlled by -O) */
 static bool ick_clockface;	/* set up output to do IIII for IV */
 
@@ -658,12 +685,18 @@ static int native_prefix(void)
 {
   tuple *tp;
   int calls = 0;
+  node *slat;
+  memset(native_bound,0,sizeof native_bound);
   if (!native_arithmetic || !nocompilerbug || !dooptimize || !flowoptimize ||
       ick_Base != 2 || nosyslib || pickcompile || useickec || multithread ||
-      opoverused || createsused || variableconstants || coopt || yukdebug ||
+      createsused || variableconstants || coopt || yukdebug ||
       yukprofile || cdebug || useprintflow || ick_clcsemantics ||
       ick_traditional || ick_checkforbugs || optdebug)
     return 0;
+  /* Complex reverse expressions may themselves bind operands. Leave
+   * their entire program on the original path. */
+  for (slat=firstslat; slat; slat=slat->nextslat)
+    if (slat->opcode!=ick_ONESPOT && slat->opcode!=ick_TWOSPOT) return 0;
   for (tp=tuples; tp->type; ++tp) {
     if (tp->exechance != 100 || tp->maybe || tp->preproc || tp->setweave ||
         tp->onceagainflag != onceagain_NORMAL ||
@@ -690,8 +723,11 @@ static int native_prefix(void)
           ++calls;
         }
         break;
-      case GETS: case RESIZE: case STASH: case RETRIEVE:
-      case FORGET: case RESUME: case READ_OUT: case WRITE_IN: case GIVE_UP:
+      case GETS: case RESIZE: case FORGET: case RESUME:
+      case READ_OUT: case WRITE_IN:
+        if (opoverused && !native_scan_bindings(tp->u.node)) return 0;
+        break;
+      case STASH: case RETRIEVE: case GIVE_UP:
         break;
       default: return 0;
     }

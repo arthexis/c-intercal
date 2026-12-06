@@ -1142,7 +1142,7 @@ static void revprexpr(node *np, FILE *fp, node *target)
     /* Copy the code for the GETS statement; this is almost the same
        thing. Modified because we're assigning target to np, not
        np->lval to np->rval, and to not free(). */
-    if(opoverused&&
+    if(opoverused&&!native_plain_scalar(np)&&
        (np->opcode==ick_ONESPOT||np->opcode==ick_TWOSPOT)) /* AIS */
     {
       (void) fprintf(fp,"  ");
@@ -1397,7 +1397,7 @@ void prexpr(node *np, FILE *fp, int freenode)
     case ick_TWOSPOT:
     case ick_TAIL:
     case ick_HYBRID:
-	if(!opoverused||np->opcode==ick_TAIL||np->opcode==ick_HYBRID)
+	if(!opoverused||native_plain_scalar(np)||np->opcode==ick_TAIL||np->opcode==ick_HYBRID)
 	  prvar(np, fp, freenode);
 	else /* AIS */
 	{
@@ -2048,7 +2048,7 @@ void emit(tuple *tn, FILE *fp)
 	  }
 	}
 	/* End of AIS optimization */
-	if(opoverused&&
+	if(opoverused&&!native_plain_scalar(tn->u.node->lval)&&
 	   (tn->u.node->lval->opcode==ick_ONESPOT||
 	    tn->u.node->lval->opcode==ick_TWOSPOT)) /* AIS */
 	{
@@ -2147,6 +2147,14 @@ void emit(tuple *tn, FILE *fp)
             (void) fprintf(fp," && !ick_oneforget[%lu]",ix[j]);
           for (j=0;j<5;++j)
             (void) fprintf(fp," && !ick_twoforget[%lu]",tx[j]);
+          /* A binding may have been changed or restored at runtime.
+           * Check actual metadata, not the last syntactic binding. */
+          if (opoverused) {
+            for (j=0;j<6;++j)
+              (void) fprintf(fp," && ick_oo_onespots[%lu].get==og1spot%lu && ick_oo_onespots[%lu].set==os1spot%lu",ix[j],ix[j],ix[j],ix[j]);
+            for (j=0;j<5;++j)
+              (void) fprintf(fp," && ick_oo_twospots[%lu].get==og2spot%lu && ick_oo_twospots[%lu].set==os2spot%lu",tx[j],tx[j],tx[j],tx[j]);
+          }
           /* Checked overflow must execute the original diagnostic path. */
           if (tn->u.target==1000 || tn->u.target==1030)
             (void) fprintf(fp," && ((unsigned long)ick_onespots[%lu]%cick_onespots[%lu])<=65535UL",
