@@ -49,6 +49,17 @@ jobs:
       - name: Fused arithmetic and overflow induction contracts
         if: always() && steps.build.outcome == 'success'
         run: python3 benchmarks/upstream/fusion_contract.py --tree "$RUNNER_TEMP/build/candidate" --output "$RUNNER_TEMP/results/fusion-contract.json"
+      - name: Randomized semantic audit and ASan UBSan runtime controls
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          python3 benchmarks/upstream/random_audit.py --stock "$RUNNER_TEMP/build/stock" --tree "$RUNNER_TEMP/build/candidate" --seeds 12 --sanitize --output "$RUNNER_TEMP/results/random-audit.json"
+      - name: Compiler latency, size and matched sieve computation audit
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          tree="$RUNNER_TEMP/build/candidate"
+          sh ci/audit_previous.sh "$tree"
+          python3 benchmarks/upstream/compile_audit.py --stock "$RUNNER_TEMP/build/stock" --tree "$tree" --previous "$tree/ick-audit-before" --output "$RUNNER_TEMP/results/compile-audit.json"
+          python3 benchmarks/upstream/sieve_compute.py --tree "$tree" --output "$RUNNER_TEMP/results/sieve-compute.json"
       - name: Verified performance measurements
         if: always() && steps.build.outcome == 'success'
         run: |
