@@ -1,0 +1,29 @@
+[
+  {
+    "case": "stash-local-exclusion",
+    "exit": 0,
+    "lines": 3,
+    "locals": 1,
+    "guards": 10,
+    "ranges": 0,
+    "aliases": 0
+  },
+  {
+    "case": "overflow-join",
+    "exit": 0,
+    "lines": 0,
+    "locals": 0,
+    "guards": 10,
+    "ranges": 0,
+    "aliases": 0
+  },
+  {
+    "case": "overflow-multiply",
+    "exit": 0,
+    "lines": 0,
+    "locals": 0,
+    "guards": 10,
+    "ranges": 0,
+    "aliases": 0
+  }
+]

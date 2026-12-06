@@ -1,0 +1,20 @@
+[
+  {
+    "case": "locals-join",
+    "exit": 0,
+    "lines": 4,
+    "locals": 3,
+    "guards": 10,
+    "ranges": 0,
+    "aliases": 0
+  },
+  {
+    "case": "checked-proofs",
+    "exit": 0,
+    "lines": 3,
+    "locals": 0,
+    "guards": 30,
+    "ranges": 3,
+    "aliases": 0
+  }
+]

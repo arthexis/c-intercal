@@ -1,0 +1,181 @@
+{
+  "case": "sieve",
+  "iterations": 65536,
+  "platform": "aarch64",
+  "load_average": [
+    5.3603515625,
+    4.70263671875,
+    3.7587890625
+  ],
+  "repeats": 3,
+  "results": [
+    {
+      "mode": "c",
+      "samples": [
+        {
+          "wall_ns": 5136441,
+          "max_rss_kib": 1312,
+          "cpu_seconds": 0.004509
+        },
+        {
+          "wall_ns": 6212999,
+          "max_rss_kib": 1312,
+          "cpu_seconds": 0.005352
+        },
+        {
+          "wall_ns": 4700588,
+          "max_rss_kib": 1312,
+          "cpu_seconds": 0.004369
+        }
+      ],
+      "median_cpu_seconds": 0.004509,
+      "median_wall_ns": 5136441,
+      "median_rss_kib": 1312
+    },
+    {
+      "mode": "cpython",
+      "samples": [
+        {
+          "wall_ns": 179167045,
+          "max_rss_kib": 9088,
+          "cpu_seconds": 0.1653
+        },
+        {
+          "wall_ns": 265874883,
+          "max_rss_kib": 8956,
+          "cpu_seconds": 0.173881
+        },
+        {
+          "wall_ns": 205706379,
+          "max_rss_kib": 9196,
+          "cpu_seconds": 0.183936
+        }
+      ],
+      "median_cpu_seconds": 0.173881,
+      "median_wall_ns": 205706379,
+      "median_rss_kib": 9088
+    },
+    {
+      "mode": "stock",
+      "samples": [
+        {
+          "wall_ns": 256498133,
+          "max_rss_kib": 1292,
+          "cpu_seconds": 0.227431
+        },
+        {
+          "wall_ns": 245530047,
+          "max_rss_kib": 1164,
+          "cpu_seconds": 0.21715
+        },
+        {
+          "wall_ns": 255287537,
+          "max_rss_kib": 1292,
+          "cpu_seconds": 0.223124
+        }
+      ],
+      "median_cpu_seconds": 0.223124,
+      "median_wall_ns": 255287537,
+      "median_rss_kib": 1292
+    },
+    {
+      "mode": "candidate",
+      "samples": [
+        {
+          "wall_ns": 198300932,
+          "max_rss_kib": 1288,
+          "cpu_seconds": 0.158507
+        },
+        {
+          "wall_ns": 156801574,
+          "max_rss_kib": 1300,
+          "cpu_seconds": 0.154122
+        },
+        {
+          "wall_ns": 159932546,
+          "max_rss_kib": 1300,
+          "cpu_seconds": 0.154547
+        }
+      ],
+      "median_cpu_seconds": 0.154547,
+      "median_wall_ns": 159932546,
+      "median_rss_kib": 1300
+    },
+    {
+      "mode": "native",
+      "samples": [
+        {
+          "wall_ns": 21435820,
+          "max_rss_kib": 1300,
+          "cpu_seconds": 0.021126
+        },
+        {
+          "wall_ns": 27830542,
+          "max_rss_kib": 1300,
+          "cpu_seconds": 0.022971
+        },
+        {
+          "wall_ns": 24577532,
+          "max_rss_kib": 1300,
+          "cpu_seconds": 0.022812
+        }
+      ],
+      "median_cpu_seconds": 0.022812,
+      "median_wall_ns": 24577532,
+      "median_rss_kib": 1300
+    },
+    {
+      "mode": "dataflow-disabled",
+      "samples": [
+        {
+          "wall_ns": 26219518,
+          "max_rss_kib": 1292,
+          "cpu_seconds": 0.024355
+        },
+        {
+          "wall_ns": 24894607,
+          "max_rss_kib": 1292,
+          "cpu_seconds": 0.024472
+        },
+        {
+          "wall_ns": 34877302,
+          "max_rss_kib": 1300,
+          "cpu_seconds": 0.025995
+        }
+      ],
+      "median_cpu_seconds": 0.024472,
+      "median_wall_ns": 26219518,
+      "median_rss_kib": 1292
+    },
+    {
+      "mode": "unique-disabled",
+      "samples": [
+        {
+          "wall_ns": 25407628,
+          "max_rss_kib": 1296,
+          "cpu_seconds": 0.025077
+        },
+        {
+          "wall_ns": 33586632,
+          "max_rss_kib": 1300,
+          "cpu_seconds": 0.027585
+        },
+        {
+          "wall_ns": 28919138,
+          "max_rss_kib": 1300,
+          "cpu_seconds": 0.026713
+        }
+      ],
+      "median_cpu_seconds": 0.026713,
+      "median_wall_ns": 28919138,
+      "median_rss_kib": 1300
+    }
+  ],
+  "revision": "8f8aa41e51787201c3437f4cabf1791eed5889a1",
+  "stock_sites": 0,
+  "stock_sha256": "14442725fc3746faf7cee5525914e87de87638129cc4d5619db2f0ae5716cbfd",
+  "candidate_sites": 0,
+  "candidate_sha256": "36964876fd0713f6a14279e2b524d8979d93f0e119aa37419edda1007073a1df",
+  "native_sites": 6,
+  "native_sha256": "36964876fd0713f6a14279e2b524d8979d93f0e119aa37419edda1007073a1df"
+}
