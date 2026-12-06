@@ -49,3 +49,14 @@ All 6542 primes verified. Actual-runtime stash contract and 2,971,040
 SELECT comparisons against stock passed. The full local pit regression
 attempt timed out at the remote 60-second limit; CI runs it on both
 architectures. No universal conformance or resource-failure claim.
+
+### Syntax metadata API
+
+\`ick --syntax-metadata program.i\` writes one JSON object to stdout, version 1:
+\`definitions\`, \`next\`, \`other_targets\`, \`onespots\`, \`twospots\` are sorted,
+unique numeric arrays. The parser and implicit system libraries are used;
+targets are reported before semantic rewriting, including unresolved NEXT.
+Comments/literals are not calls. No C is generated, no linker is run and
+no program is executed. Only one binary-base .i input is accepted; normal
+compiler flags and behavior are unchanged. This is discovery, not full
+semantic validation: consumers must still compile the original program.

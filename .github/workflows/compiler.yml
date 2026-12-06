@@ -18,6 +18,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/results"
           ci/build.sh "$RUNNER_TEMP/build"
+      - name: Native parser metadata contract
+        run: python3 ci/syntax_metadata.py "$RUNNER_TEMP/build/candidate"
       - name: Upstream regression suite (pristine)
         run: |
           ci/regress.sh "$RUNNER_TEMP/build/stock" -b
