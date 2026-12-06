@@ -1034,6 +1034,38 @@ static void native_flow_analyse(void)
                  t->type!=READ_OUT && t->type!=WRITE_IN) type=0;
     }
   }
+  /* Forward literal facts within a single-entry straight-line block.
+   * Drop facts at labels, alternate resume entries and other effects. */
+  if (native_arithmetic_prefix && !opoverused) {
+    unsigned long ix[2]={65536UL,65536UL}, value[2]={0,0};
+    int known[2]={0,0},j;
+    atom *v;
+    for (v=oblist;v<obdex;++v)
+      if (v->type==ick_ONESPOT && v->extindex>=1 && v->extindex<=2)
+        ix[v->extindex-1]=v->intindex;
+    for (i=0;i<n;++i) {
+      tuple *t=tuples+i;
+      if (t->label || t->nextable || !native_flow_ordinary(t))
+        known[0]=known[1]=0;
+      if (t->type==NEXT && (t->u.target==1000 || t->u.target==1030)) {
+        if (known[0] && known[1])
+          native_edges[i].safe_overflow=
+            (t->u.target==1000?value[0]+value[1]:value[0]*value[1])<=65535UL;
+        else if (t->u.target==1000)
+          native_edges[i].safe_overflow=(known[0] && !value[0]) ||
+                                      (known[1] && !value[1]);
+        else native_edges[i].safe_overflow=(known[0] && value[0]<=1) ||
+                                         (known[1] && value[1]<=1);
+      }
+      if (t->type==GETS && native_flow_ordinary(t)) {
+        node *a=t->u.node->lval,*b=t->u.node->rval;
+        for (j=0;j<2;++j) if (a->opcode==ick_ONESPOT && a->constant==ix[j]) {
+          known[j]=(b->opcode==MESH && b->constant<=65535UL);
+          if (known[j]) value[j]=b->constant;
+        }
+      } else known[0]=known[1]=0;
+    }
+  }
   for (i=0;i<n;++i) {
     tuple *t=tuples+i,*a,*b,*f;
     struct native_flow_edge *e=native_edges+i;

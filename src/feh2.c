@@ -2319,9 +2319,13 @@ void emit(tuple *tn, FILE *fp)
               (void) fprintf(fp," && ick_oo_twospots[%lu].get==og2spot%lu && ick_oo_twospots[%lu].set==os2spot%lu",tx[j],tx[j],tx[j],tx[j]);
           }
           /* Checked overflow must execute the original diagnostic path. */
-          if (tn->u.target==1000 || tn->u.target==1030)
-            (void) fprintf(fp," && ((unsigned long)ick_onespots[%lu]%cick_onespots[%lu])<=65535UL",
+          if (tn->u.target==1000 || tn->u.target==1030) {
+            int proved=native_edges && native_edges[tn-tuples].safe_overflow;
+            if (proved) (void) fprintf(fp," && /* proved checked arithmetic range */ ICK_DF_GUARD(");
+            else (void) fprintf(fp," && (");
+            (void) fprintf(fp,"((unsigned long)ick_onespots[%lu]%cick_onespots[%lu])<=65535UL)",
                  ix[0],tn->u.target==1000?'+':'*',ix[1]);
+          }
           (void) fputs(") {\n",fp);
           switch(tn->u.target) {
           case 1000:
