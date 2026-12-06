@@ -1,9 +1,16 @@
 """Research-only Linux/GCC object cache, trusted local toolchain/workspace."""
-import hashlib,os,platform,re,shutil,sqlite3,stat,subprocess,tempfile
+import hashlib,os,platform,re,shutil,sqlite3,stat,subprocess,tempfile,time,threading
 from pathlib import Path
 from object_cache import digest
+class ToolchainChanged(RuntimeError):pass
+def stamp(path):
+    p=Path(path)
+    try:
+        a=p.lstat();b=p.stat()
+        return (str(p.resolve()),*((v.st_dev,v.st_ino,v.st_mode,v.st_size,v.st_mtime_ns,v.st_ctime_ns) for v in (a,b)))
+    except FileNotFoundError:return None
 class PersistentCache:
-    def __init__(self,root,limit=16,max_bytes=64*1024*1024):
+    def __init__(self,root,limit=16,max_bytes=64*1024*1024,extra_tools=(),extra_files=()):
         self.root=Path(root).absolute()
         self.root.mkdir(mode=0o700,exist_ok=True)
         st=self.root.lstat()
@@ -13,8 +20,11 @@ class PersistentCache:
         self.gcc=str(Path(shutil.which("gcc",path="/usr/bin:/bin")).resolve())
         self.env={"PATH":"/usr/bin:/bin","LC_ALL":"C","TZ":"UTC"}
         self.limit=limit;self.max_bytes=max_bytes
+        self.extra_tools=tuple(extra_tools);self.extra_files=tuple(extra_files)
+        self.watched={};self.lock=threading.RLock()
         self.identity,self.manifest=self.fingerprint()
-        self.db=sqlite3.connect(self.root/"objects.sqlite",timeout=10,isolation_level=None)
+        self.check_current()
+        self.db=sqlite3.connect(self.root/"objects.sqlite",timeout=10,isolation_level=None,check_same_thread=False)
         self.db.execute("PRAGMA busy_timeout=10000")
         self.db.execute("PRAGMA synchronous=FULL")
         self.db.execute("PRAGMA auto_vacuum=FULL")
@@ -30,15 +40,24 @@ class PersistentCache:
     def fingerprint(self):
         # Fixed flags, no plugins/LTO/custom specs; immutable during session.
         manifest={}
+        def watch(p):
+            p=Path(p).absolute()
+            self.watched.setdefault(str(p),stamp(p))
+            self.watched.setdefault(str(p.parent),stamp(p.parent))
         def add(p):
+            watch(p)
             p=Path(p).resolve(strict=True)
+            watch(p)
             if str(p) not in manifest:
                 with p.open("rb") as f:
                     h=hashlib.sha256()
                     for chunk in iter(lambda:f.read(1024*1024),b""):h.update(chunk)
                 manifest[str(p)]=h.hexdigest()
             return p
-        tools=[self.gcc]
+        for p in ("/usr/bin/gcc","/bin/gcc","/usr/bin/as","/usr/bin/ld",
+                  "/etc/ld.so.cache","/etc/ld.so.preload","/etc/ld.so.conf"):
+            watch(p)
+        tools=[self.gcc,*self.extra_tools]
         for name in ("cc1","as","collect2","ld"):
             v=self.call(["-print-prog-name="+name]).stdout.decode().strip()
             tools.append(v if "/" in v else shutil.which(v,path=self.env["PATH"]))
@@ -52,12 +71,20 @@ class PersistentCache:
         for name in ("specs","libgcc.a"):
             v=self.call(["-print-file-name="+name]).stdout.decode().strip()
             if v!=name:add(v)
+        for p in self.extra_files:
+            watch(p)
+            if Path(p).is_file():add(p)
         metadata=[platform.machine(),platform.system(),self.env,digest(Path(__file__).read_bytes())]
         for opt in ("-v","-dumpspecs","-dumpmachine","-dumpfullversion","-print-search-dirs"):
             q=self.call([opt]);metadata.append((opt,q.stdout.hex(),q.stderr.hex()))
         return digest(repr((sorted(manifest.items()),metadata)).encode()),manifest
+    def check_current(self):
+        if any(stamp(p)!=v for p,v in self.watched.items()):
+            raise ToolchainChanged("toolchain or dependency changed; reopen cache session")
     def close(self):self.db.close()
     def lookup(self,key):
+        with self.lock:return self._lookup(key)
+    def _lookup(self,key):
         try:
             self.db.execute("BEGIN IMMEDIATE")
             row=self.db.execute("SELECT sha,data FROM objects WHERE key=?",(key,)).fetchone()
@@ -72,6 +99,8 @@ class PersistentCache:
             if self.db.in_transaction:self.db.rollback()
             return None
     def publish(self,key,data):
+        with self.lock:return self._publish(key,data)
+    def _publish(self,key,data):
         if len(data)>min(self.max_bytes,8*1024*1024):return
         try:
             self.db.execute("BEGIN IMMEDIATE")
@@ -84,25 +113,40 @@ class PersistentCache:
             self.db.execute("COMMIT")
         except sqlite3.Error:
             if self.db.in_transaction:self.db.rollback()
-    def build(self,cwd,source,include,library,exe,level="-Og",reuse=True):
+    def build(self,cwd,source,include,library,exe,level="-Og",reuse=True,stages=None,validate=None):
         if level not in ("-Og","-O0","-O1","-O2"):raise ValueError("unsupported flags")
         cwd=Path(cwd).resolve();exe=Path(exe).absolute()
         exe.unlink(missing_ok=True)
+        stages=stages if stages is not None else {}
+        validate=validate or (lambda:None)
+        start=time.perf_counter_ns()
         pre=self.call([level,"-E","-I"+str(include),str(source)],cwd)
+        stages["preprocess_ms"]=(time.perf_counter_ns()-start)/1e6
+        start=time.perf_counter_ns()
         data=pre.stdout
         key=digest(repr(("ick-object-v1",self.identity,str(cwd),level)).encode()+b"\0"+data)
         objdata=self.lookup(key) if reuse else None
         hit=objdata is not None
+        stages["object_lookup_ms"]=(time.perf_counter_ns()-start)/1e6
         # Fixed stdin name, deterministic seed, per-invocation object and link
         # paths. No generated-C identifier rewriting or shared scratch files.
         with tempfile.TemporaryDirectory(prefix=".ick-object-",dir=exe.parent) as tmp:
             obj=Path(tmp)/"object.o";out=Path(tmp)/"program"
             diag=pre.stderr
+            start=time.perf_counter_ns()
             if hit:obj.write_bytes(objdata)
             else:
                 q=self.call([level,"-frandom-seed="+key,"-x","cpp-output","-c","-","-o",str(obj)],cwd,data)
                 diag+=q.stderr
+                stages["object_compile_ms"]=(time.perf_counter_ns()-start)/1e6
+                start=time.perf_counter_ns()
+                validate()
                 if reuse and not q.stderr and not q.stdout:self.publish(key,obj.read_bytes())
+                stages["object_publish_ms"]=(time.perf_counter_ns()-start)/1e6
+            if hit:stages["object_restore_ms"]=(time.perf_counter_ns()-start)/1e6
+            start=time.perf_counter_ns()
             q=self.call([str(obj),str(library),"-o",str(out)],cwd)
+            stages["link_ms"]=(time.perf_counter_ns()-start)/1e6
+            validate()
             os.replace(out,exe)
             return hit,diag+q.stderr
