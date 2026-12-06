@@ -128,6 +128,7 @@ bool opoverused;       /* Is operand overloading used? */
 
 static bool native_arithmetic; /* opt-in host arithmetic lowering */
 int native_arithmetic_prefix; /* eligible user tuple count, or zero */
+int native_flow_prefix; /* closed user graph, even without syslib calls */
 /* Internal scalar indices that may have their accessor replaced.
  * A saved accessor can only originate from a SLAT in this closed program. */
 static unsigned char native_bound[2][65536];
@@ -686,6 +687,7 @@ static int native_prefix(void)
   tuple *tp;
   int calls = 0;
   node *slat;
+  native_flow_prefix=0;
   memset(native_bound,0,sizeof native_bound);
   if (!native_arithmetic || !nocompilerbug || !dooptimize || !flowoptimize ||
       ick_Base != 2 || nosyslib || pickcompile || useickec || multithread ||
@@ -733,7 +735,9 @@ static int native_prefix(void)
     }
   }
   /* Prevent ordinary fall-through into appended syslib. */
-  return calls && tp>tuples && tp[-1].type==GIVE_UP ? (int)(tp-tuples) : 0;
+  if (tp>tuples && tp[-1].type==GIVE_UP)
+    native_flow_prefix=(int)(tp-tuples);
+  return calls ? native_flow_prefix : 0;
 }
 
 /* Compare the actual opened stream, not merely its file name. */
@@ -802,9 +806,9 @@ static void check_syslib(/*@partial@*/ char *buffer,
 					   "%s%d.%di", lp->libname, ick_Base, ick_Base);
 	    if (ick_findandfreopen(buffer, ick_sysdir, "r", argv0, stdin) == NULL)
 		ick_lose(IE127, 1, (const char*) NULL);
-    if (native_arithmetic_prefix &&
+    if (native_flow_prefix &&
         (lp->start != 1000 || !native_library_matches(stdin)))
-      native_arithmetic_prefix = 0;
+      native_arithmetic_prefix = native_flow_prefix = 0;
 #ifdef USE_YYRESTART
 	    yyrestart(stdin);
 #endif /* USE_YYRESTART */
@@ -848,6 +852,71 @@ static void propagate_typeinfo(void)
 /**
  * This runs the optimiser.
  */
+struct native_flow_edge *native_edges;
+static bool native_one(const tuple *t)
+{
+  return t->u.node && (t->u.node->opcode==MESH ||
+                       t->u.node->opcode==MESH32) &&
+                       t->u.node->constant==1;
+}
+static bool native_flow_ordinary(const tuple *t)
+{
+  return !t->optversion && !t->ncomefrom && !t->abstainable &&
+         !t->initabstain && t->exechance==100 && !t->maybe;
+}
+static void native_flow_analyse(void)
+{
+  int i, n=native_flow_prefix;
+  free(native_edges); native_edges=NULL;
+  if (!n) return;
+  native_edges=calloc((size_t)n,sizeof *native_edges);
+  if (!native_edges) ick_lose(IE345,0,(const char *)NULL);
+  for (i=0;i<n;++i) {
+    tuple *t=tuples+i,*a,*b,*f;
+    struct native_flow_edge *e=native_edges+i;
+    node *cond;
+    int j,k;
+    if (t->type!=NEXT || !native_flow_ordinary(t) ||
+        !t->nexttarget || t->nexttarget>(unsigned)n) continue;
+    j=(int)t->nexttarget-1; a=tuples+j;
+    if (!native_flow_ordinary(a)) continue;
+    if (a->type==FORGET && native_one(a) && j+1<n) {
+      e->kind=1; e->dest=j+1; continue;
+    }
+    if (a->type==RESUME && native_one(a)) {
+      e->kind=2; continue;
+    }
+    /* Recognize a small straight-line leaf. Do not copy the body or
+     * elide its actual frame; specialize only the verified return edge.
+     * Multiple entry points and other callers remain safe via the
+     * runtime top-of-stack identity check. */
+    if (a->type==GETS) {
+      for (k=j; k<n && k-j<=16 && native_flow_ordinary(tuples+k); ++k) {
+        b=tuples+k;
+        if (b->type==RESUME && native_one(b) && k>j) {
+          if (!native_edges[k].kind) {
+            native_edges[k].kind=4; native_edges[k].dest=i+1;
+          }
+          break;
+        }
+        if (b->type!=GETS && b->type!=STASH && b->type!=RETRIEVE &&
+            b->type!=READ_OUT && b->type!=WRITE_IN && b->type!=RESIZE) break;
+      }
+    }
+    if (a->type!=NEXT || j+2>=n || !a->nexttarget ||
+        a->nexttarget>(unsigned)n) continue;
+    k=(int)a->nexttarget-1; b=tuples+k; f=a+1;
+    if (b->type!=RESUME || f->type!=FORGET || !native_one(f) ||
+        !native_flow_ordinary(b) || !native_flow_ordinary(f)) continue;
+    cond=b->u.node;
+    if (!cond || (cond->opcode!=MESH && cond->opcode!=MESH32 &&
+        cond->opcode!=ick_ONESPOT && cond->opcode!=ick_TWOSPOT)) continue;
+    if (opoverused && (cond->opcode==ick_ONESPOT || cond->opcode==ick_TWOSPOT)
+        && !native_plain_scalar(cond)) continue;
+    e->kind=3; e->dest=j+2; e->opcode=cond->opcode; e->value=cond->constant;
+  }
+}
+
 static void run_optimiser(void)
 {
   tuple *tp;
@@ -870,6 +939,7 @@ static void run_optimiser(void)
 
   /* AIS: perform flow optimizations */
   if (flowoptimize) optimizef();
+  native_flow_analyse();
 }
 
 

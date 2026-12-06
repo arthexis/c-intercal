@@ -43,6 +43,17 @@ jobs:
           tree="$RUNNER_TEMP/build/candidate"
           export ICKCSKELDIR="$tree" ICKINCLUDEDIR="$tree" ICKLIBDIR="$tree"
           python3 benchmarks/upstream/bitwise_contract.py --ick "$tree/ick" --include "$tree" --lib "$tree" --syslib "$tree/pit/lib/syslib.i" --output "$RUNNER_TEMP/results/bitwise-contract.json"
+      - name: Guarded control-flow differential contracts and paired benchmarks
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          tree="$RUNNER_TEMP/build/candidate"
+          export ICKCSKELDIR="$tree" ICKINCLUDEDIR="$tree" ICKLIBDIR="$tree"
+          for part in basic depth excluded leaf; do
+            python3 benchmarks/upstream/flow_contract.py --ick "$tree/ick" --include "$tree" --lib "$tree" --syslib "$tree/pit/lib/syslib.i" --source "$tree" --part "$part" --output "$RUNNER_TEMP/results/flow-contract-$part.json"
+          done
+          for case in control leaf arithmetic alias stash sieve; do
+            python3 benchmarks/upstream/flow_bench.py --tree "$tree" --case "$case" --output "$RUNNER_TEMP/results/flow-$case.json"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
