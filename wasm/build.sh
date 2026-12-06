@@ -13,7 +13,7 @@ mkdir "$work/sysroot" "$work/data"
 tar -xf "$sysroot" -C "$work/sysroot"
 cp src/ick-wrap.c "$work/data/"
 cp pit/lib/*.*i "$work/data/"
-emcc -O0 -fno-common -Wno-implicit-function-declaration -I. -Isrc \
+emcc -O0 -g2 -Wl,--fatal-warnings -fno-common -Wno-implicit-function-declaration -I. -Isrc \
   -DYYDEBUG -DICK_HAVE_STDINT_H=1 \
   '-DICKCSKELDIR="/ick-data"' '-DICKSYSDIR="/ick-data"' \
   src/feh2.c src/dekludge.c src/ick_lose.c src/fiddle.c src/perpet.c \

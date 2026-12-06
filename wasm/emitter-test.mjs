@@ -6,12 +6,13 @@ const sources = [
   ["DO (4999) NEXT\nPLEASE DO GIVE UP\nDO GIVE UP\nDO GIVE UP\n", false],
 ];
 for (const [source, good] of sources) {
+  console.log("emitter case",JSON.stringify(source));
   let stderr = "";
   const m = await createIck({noInitialRun:true, printErr:s=>stderr+=s+"\n", print:()=>{}});
   m.FS.writeFile("/program.i",source);
   let status;
   try { status=m.callMain(["-b","-c","/program.i"]); }
-  catch (e) { if(typeof e.status!=="number") throw e; status=e.status; }
+  catch (e) { if(typeof e.status!=="number"){ console.error(stderr); throw e; } status=e.status; }
   if (good) {
     assert.equal(status,0,stderr);
     assert.match(m.FS.readFile("/program.c",{encoding:"utf8"}),/int main\(/);
