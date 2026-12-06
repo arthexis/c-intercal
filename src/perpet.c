@@ -1262,7 +1262,7 @@ static const node *native_branch_test(int i)
   a=t->u.node->lval; b=t->u.node->rval;
   if (a->opcode!=e->opcode || a->constant!=e->value ||
       b->opcode!=C_MINUS || !b->lval || !b->rval ||
-      b->lval->opcode!=MESH || b->lval->constant!=2 ||
+      (b->lval->opcode!=MESH && b->lval->opcode!=MESH32) || b->lval->constant!=2 ||
       b->rval->opcode!=C_LOGICALNOT) return NULL;
   a=b->rval->rval;
   if (!a || (a->opcode!=ick_ONESPOT && a->opcode!=ick_TWOSPOT)) return NULL;
