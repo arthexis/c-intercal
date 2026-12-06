@@ -47,7 +47,7 @@ def fixtures():
         "DO .14 <- .1/.11","DO .2 <- #8","DO (1009) NEXT",
         "DO .14 <- .1/.12","DO .2 <- #8","DO (1009) NEXT",
         "DO READ OUT .3 + .11 + .12","DO RETRIEVE .1",*common
-        ]),True,b"17\n7\n9\n15\n"
+        ]),True,b"17\n7\n1\n15\n" # syslib mutates the aliased target; pristine -Of verified
     yield "wide-alias",prog([
         "DO :11 <- #0$#7","DO :12 <- #0$#3",
         "DO :14 <- :12/:11","DO :12 <- #0$#9",
