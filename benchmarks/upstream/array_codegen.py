@@ -88,7 +88,7 @@ def main():
           subprocess.run([str(tree/"ick"),*flags,*extra,"-c",f.name],cwd=d,env=env,check=True,capture_output=True,timeout=30)
           c=f.with_suffix(".c");s=c.read_text();exe=d/"program"
           lib="libickmt.a" if name=="backtracking" else "libick.a"
-          subprocess.run(["gcc","-O2",*flags_c,"-I"+str(tree),str(c),str(tree/lib),"-o",str(exe)],check=True,capture_output=True,timeout=30)
+          subprocess.run(["gcc","-O2","-DICK_DISABLE_LOCAL_SNAPSHOT","-DICK_DISABLE_LOOP_BOUNDS",*flags_c,"-I"+str(tree),str(c),str(tree/lib),"-o",str(exe)],check=True,capture_output=True,timeout=30)
           q=subprocess.run([str(exe),"+wimpmode"],input=b"AB",cwd=d,capture_output=True,timeout=30)
           results.append((q.returncode,q.stdout,q.stderr,"ick_array_adaptive_enable();" in s,s.count("/* proven array bounds */")))
         off,on,disabled,paged,paged_disabled,auto,auto_disabled=results

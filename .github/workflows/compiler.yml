@@ -35,6 +35,12 @@ jobs:
       - name: Scalar data-flow differential contracts
         if: always() && steps.build.outcome == 'success'
         run: python3 benchmarks/upstream/dataflow_contract.py --tree "$RUNNER_TEMP/build/candidate" --output "$RUNNER_TEMP/results/dataflow-contract.json"
+      - name: Balanced snapshot and loop range contracts
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          tree="$RUNNER_TEMP/build/candidate"
+          python3 benchmarks/upstream/snapshot_loop_contract.py --tree "$tree" --output "$RUNNER_TEMP/results/snapshot-loop-contract.json"
+          python3 benchmarks/upstream/snapshot_loop_bench.py --tree "$tree" --output "$RUNNER_TEMP/results/snapshot-loop-bench.json"
       - name: Verified performance measurements
         if: always() && steps.build.outcome == 'success'
         run: |
