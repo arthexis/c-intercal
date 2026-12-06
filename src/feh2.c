@@ -1495,10 +1495,19 @@ void prexpr(node *np, FILE *fp, int freenode)
 	  prvar(np, fp, freenode);
 	else /* AIS */
 	{
+          unsigned long callback,target;
+          int direct=native_alias_hint(np,&callback,&target);
+          if (direct) {
+            (void) fprintf(fp,"(/* guarded direct alias */ ICK_DF_ALIAS(");
+            ooprvar(np,fp,0);
+            (void) fprintf(fp,".get==ick_og%lx,%s[%lu],",callback,
+                np->opcode==ick_ONESPOT?"ick_onespots":"ick_twospots",target);
+          }
 	  ooprvar(np, fp, freenode);
 	  fprintf(fp, ".get(");
 	  prvar(np, fp, freenode);
 	  fprintf(fp,")");
+          if (direct) (void) fprintf(fp,"))");
 	}
 	break;
 

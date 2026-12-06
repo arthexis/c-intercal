@@ -132,6 +132,20 @@ int native_flow_prefix; /* closed user graph, even without syslib calls */
 /* Internal scalar indices that may have their accessor replaced.
  * A saved accessor can only originate from a SLAT in this closed program. */
 static unsigned char native_bound[2][65536];
+struct native_alias_hint {
+  unsigned long callback, target;
+};
+static struct native_alias_hint native_aliases[2][65536];
+bool native_alias_hint(const node *n,unsigned long *callback,unsigned long *target)
+{
+  struct native_alias_hint *h;
+  if (!native_arithmetic_prefix || !opoverused ||
+      (n->opcode!=ick_ONESPOT && n->opcode!=ick_TWOSPOT) ||
+      n->constant>=65536UL) return false;
+  h=&native_aliases[n->opcode==ick_TWOSPOT][n->constant];
+  if (!h->callback || !native_unbound_index(n->opcode,h->target)) return false;
+  *callback=h->callback; *target=h->target; return true;
+}
 
 /* Same closed-program proof used by native_plain_scalar. */
 bool native_unbound_index(int type,unsigned long index)
@@ -160,6 +174,10 @@ static bool native_scan_bindings(const node *np)
         (np->rval->opcode!=ick_ONESPOT && np->rval->opcode!=ick_TWOSPOT))
       return false;
     native_bound[v->opcode==ick_TWOSPOT][v->constant]=1;
+    if (v->opcode==np->rval->opcode && np->rval->constant<65536UL) {
+      struct native_alias_hint *h=&native_aliases[v->opcode==ick_TWOSPOT][v->constant];
+      h->callback=(unsigned long)np->rval; h->target=np->rval->constant;
+    }
   }
   if (np->opcode==UNKNOWNOP || np->opcode==BACKSLAT) return false;
   return native_scan_bindings(np->lval) && native_scan_bindings(np->rval);
@@ -697,6 +715,7 @@ static int native_prefix(void)
   node *slat;
   native_flow_prefix=0;
   memset(native_bound,0,sizeof native_bound);
+  memset(native_aliases,0,sizeof native_aliases);
   if (!native_arithmetic || !nocompilerbug || !dooptimize || !flowoptimize ||
       ick_Base != 2 || nosyslib || pickcompile || useickec || multithread ||
       createsused || variableconstants || coopt || yukdebug ||
@@ -976,7 +995,7 @@ static void native_register_declarations(FILE *fp)
 {
   int type,i;
   if (native_arithmetic_prefix)
-    fprintf(fp,"#ifdef ICK_DISABLE_SCALAR_DATAFLOW\n#define ICK_DF_GUARD(x) (x)\n#else\n#define ICK_DF_GUARD(x) 1\n#endif\n");
+    fprintf(fp,"#ifdef ICK_DISABLE_SCALAR_DATAFLOW\n#define ICK_DF_GUARD(x) (x)\n#define ICK_DF_ALIAS(c,d,f) (f)\n#else\n#define ICK_DF_GUARD(x) 1\n#define ICK_DF_ALIAS(c,d,f) ((c)?(d):(f))\n#endif\n");
   for (type=0;type<2;++type)
     for (i=0;i<(type?ntwospots:nonespots) && i<65536;++i)
       if (native_promoted[type][i])
