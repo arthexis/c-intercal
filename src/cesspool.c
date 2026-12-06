@@ -368,10 +368,42 @@ struct shared_array {
   struct shared_array *next;
   size_t *dims;
   size_t refs;
+  unsigned int type,index;
+  unsigned long born;
 };
 static struct shared_array *shared_arrays[ICK_SHARED_BUCKETS];
 static int array_cow;
 void ick_array_cow_enable(void) { array_cow=1; }
+void ick_array_adaptive_enable(void) { array_cow=2; }
+
+/* Nonsemantic, bounded history. Collisions only lose performance hints.
+ * A short-lived, single snapshot that detaches is a negative sample;
+ * nested sharing or restoration without mutation is a positive sample. */
+#define ICK_ARRAY_MIN_BYTES 4096U
+#define ICK_POLICY_SLOTS 256U
+struct array_policy {
+  unsigned int type,index,probes;
+  int score;
+};
+static struct array_policy policies[ICK_POLICY_SLOTS];
+static unsigned long array_epoch;
+static struct array_policy *array_policy(unsigned int type,unsigned int index)
+{
+  struct array_policy *p=policies+((index*33U+type)%ICK_POLICY_SLOTS);
+  if (p->type!=type || p->index!=index) {
+    p->type=type; p->index=index; p->score=0; p->probes=0;
+  }
+  return p;
+}
+static void array_observe(const struct shared_array *e,int mutation)
+{
+  struct array_policy *p;
+  if (array_cow!=2) return;
+  p=array_policy(e->type,e->index);
+  if (mutation && e->refs==2 && array_epoch-e->born<=4UL) {
+    if (p->score<4) ++p->score;
+  } else if (p->score>0) --p->score;
+}
 
 static struct shared_array **shared_find(size_t *dims)
 {
@@ -379,24 +411,34 @@ static struct shared_array **shared_find(size_t *dims)
   while (*p && (*p)->dims!=dims) p=&(*p)->next;
   return p;
 }
-static int array_share(const ick_array *a)
+static int array_share(const ick_array *a,unsigned int type,unsigned int index)
 {
   struct shared_array **p,*entry;
   size_t prod=1;
   unsigned i;
+  struct array_policy *policy;
   if (!array_cow || !a->rank || !a->dims) return 0;
   for (i=0;i<a->rank;++i) {
     if (!a->dims[i] || a->dims[i]>(size_t)INT_MAX/prod) return 0;
     prod*=a->dims[i];
   }
+  if (array_cow==2 && prod<ICK_ARRAY_MIN_BYTES/
+      (type==ick_TAIL?sizeof(ick_type16):sizeof(ick_type32))) return 0;
+  ++array_epoch;
   p=shared_find(a->dims);
   if (*p) {
     if ((*p)->refs==SIZE_MAX) return 0;
     ++(*p)->refs;
   } else {
+    if (array_cow==2) {
+      policy=array_policy(type,index);
+      /* Periodically reprobe so changed workloads can recover. */
+      if (policy->score>=3 && (++policy->probes%16U)!=0) return 0;
+    }
     entry=malloc(sizeof *entry);
     if (!entry) return 0;
-    entry->dims=a->dims; entry->refs=2; entry->next=NULL; *p=entry;
+    entry->dims=a->dims; entry->refs=2; entry->next=NULL;
+    entry->type=type; entry->index=index; entry->born=array_epoch; *p=entry;
   }
   return 1;
 }
@@ -431,6 +473,7 @@ static void array_detach(unsigned int type, ick_array *a)
   if (!dims || !data) ick_lose(IE241,ick_lineno,(const char*)NULL);
   memcpy(dims,a->dims,a->rank*sizeof *dims);
   memcpy(data,type==ick_TAIL?(void*)a->data.tail:(void*)a->data.hybrid,prod*bytes);
+  array_observe(*shared_find(a->dims),1);
   array_unshare(a);
   a->dims=dims;
   if (type==ick_TAIL) a->data.tail=data;
@@ -856,7 +899,7 @@ void ick_stash(unsigned int type, unsigned int index, void *from, ick_overop* oo
     unsigned int i;
     ick_first->save.a = (ick_array*)malloc(sizeof(ick_array));
     if (ick_first->save.a == NULL) ick_lose(IE222, ick_lineno, (const char *)NULL);
-    if (array_share(a)) { *ick_first->save.a=*a; return; }
+    if (array_share(a,type,index)) { *ick_first->save.a=*a; return; }
     ick_first->save.a->rank = a->rank;
     ick_first->save.a->dims = malloc(a->rank * sizeof(*(ick_first->save.a->dims)));
     if (ick_first->save.a->dims == NULL) ick_lose(IE222, ick_lineno, (const char *)NULL);
@@ -903,6 +946,11 @@ void ick_retrieve(void *to, unsigned int type, unsigned int index,
       /*@-branchstate@*/ /* it's a union, so one valid is correct */
 
       if (a->rank) {
+        if (array_cow==2) {
+          struct shared_array **entry=shared_find(a->dims);
+          ++array_epoch;
+          if (*entry && a->dims==sp->save.a->dims) array_observe(*entry,0);
+        }
         array_release(type,a);
         memcpy(to, (const char*)sp->save.a, sizeof(ick_array));
       }

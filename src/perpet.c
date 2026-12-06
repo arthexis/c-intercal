@@ -1634,7 +1634,7 @@ static void generate_code(FILE *ifp, FILE *ofp,
 	     }
 	   }
 	   if (native_flow_prefix && !opoverused && (ntails || nhybrids))
-     fprintf(ofp,"#ifndef ICK_DISABLE_ARRAY_COW\n    ick_array_cow_enable();\n#endif\n");
+     fprintf(ofp,"#ifndef ICK_DISABLE_ARRAY_COW\n    ick_array_adaptive_enable();\n#endif\n");
    if (ntails&&!pickcompile)
 	   {
 	     (void) fprintf(ofp,

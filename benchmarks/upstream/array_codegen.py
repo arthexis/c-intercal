@@ -47,7 +47,7 @@ def main():
           lib="libickmt.a" if name=="backtracking" else "libick.a"
           subprocess.run(["gcc","-O2",*(["-DICK_DISABLE_ARRAY_COW"] if disable else []),"-I"+str(tree),str(c),str(tree/lib),"-o",str(exe)],check=True,capture_output=True,timeout=30)
           q=subprocess.run([str(exe),"+wimpmode"],input=b"AB",cwd=d,capture_output=True,timeout=30)
-          results.append((q.returncode,q.stdout,q.stderr,"ick_array_cow_enable();" in s,s.count("/* proven array bounds */")))
+          results.append((q.returncode,q.stdout,q.stderr,"ick_array_adaptive_enable();" in s,s.count("/* proven array bounds */")))
         off,on,disabled=results
         if off[:3]!=on[:3] or off[:3]!=disabled[:3] or off[3] or on[3]!=admit or (expected is not None and (on[0] or on[1]!=expected)) or (error and error not in on[2]) or (name=="bounds" and not on[4]):
             raise RuntimeError(f"{name}: {results!r}")
