@@ -20,6 +20,7 @@ for mode in stock candidate; do
   fi
   (cd "$work/$mode"
    YACC='' LEX='' ./configure CFLAGS='-O2 -fcommon'
+   for h in ick_bool.h ick_ec.h ick_lose.h fiddle.h yuk.h; do ln -sf "src/$h" "$h"; done
    ln -sf src/parser.y parser.y
    ln -sf src/lexer.l lexer.l
    cp prebuilt/parser.c prebuilt/parser.h prebuilt/lexer.c prebuilt/oil-oil.c .

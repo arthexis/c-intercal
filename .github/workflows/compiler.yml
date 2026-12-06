@@ -12,23 +12,24 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: |
+      - id: build
+        run: |
           mkdir -p "$RUNNER_TEMP/results"
           ci/build.sh "$RUNNER_TEMP/build"
       - name: Upstream regression suite (pristine)
         run: |
           ci/regress.sh "$RUNNER_TEMP/build/stock" -b
       - name: Upstream regression suite (candidate default)
-        if: success() || failure()
-        run: ci/regress.sh "$RUNNER_TEMP/build/candidate" -b
+        if: always() && steps.build.outcome == 'success'
+        run: ci/regress.sh "$RUNNER_TEMP/build/candidate" -b; rc=$?; exit "$rc"
       - name: Upstream regression suite (candidate native)
-        if: success() || failure()
+        if: always() && steps.build.outcome == 'success'
         run: ci/regress.sh "$RUNNER_TEMP/build/candidate" '-b -OfN'
       - name: Differential contracts
-        if: success() || failure()
+        if: always() && steps.build.outcome == 'success'
         run: ci/contracts.sh "$RUNNER_TEMP/build/stock" "$RUNNER_TEMP/build/candidate" "$RUNNER_TEMP/results"
       - name: Verified performance measurements
-        if: success() || failure()
+        if: always() && steps.build.outcome == 'success'
         run: |
           for case in arithmetic stash alias sieve; do
             python3 benchmarks/compare.py --stock "$RUNNER_TEMP/build/stock" --candidate "$RUNNER_TEMP/build/candidate" --case "$case" --output "$RUNNER_TEMP/results/$case.json"
