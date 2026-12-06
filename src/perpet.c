@@ -2239,6 +2239,8 @@ static void generate_code(FILE *ifp, FILE *ofp,
 	   break;
 
 	 case 'G':	/* degenerated code */
+           if (compact_syslib_live)
+             fprintf(ofp,"/* experimental compact canonical syslib */\n");
 	   for (tp = tuples, i = 0; tp->type; tp++, i++)
 	   {
              if (compact_syslib_live && !compact_syslib_live[i]) continue;
