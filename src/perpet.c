@@ -2400,16 +2400,32 @@ static void prelink(int argc, char *argv[], int oldoptind,
   long remspace;
   const char* tempfn="ickectmp.c";
   int needc=89;
+#if defined(HAVE_UNISTD_H) && !defined(__DJGPP__)
+  char private_temp[] = "ickectmpXXXXXX";
+  int tempfd;
+#endif
 #if __DJGPP__
   /* Look for a temp directory, as above. */
   if(isenv("TMP")) tempfn="/dev/env/TMP/ickectmp.c";
   if(isenv("TEMP")) tempfn="/dev/env/TEMP/ickectmp.c";
   if(isenv("TMPDIR")) tempfn="/dev/env/TMPDIR/ickectmp.c";
   if(isenv("ICKTEMP")) tempfn="/dev/env/ICKTEMP/ickectmp.c";
-#else
-  tempfn="/tmp/ickectmp.c"; /* always a valid temporary folder on POSIX */
-#endif
   cioallec=ick_debfopen(tempfn,"w");
+#elif defined(HAVE_UNISTD_H)
+  /* The working directory already holds the generated compilation files.
+     Never share a predictable file in /tmp across compiler invocations. */
+  tempfd=mkstemp(private_temp);
+  if(tempfd < 0)
+    ick_lose(IE888, -1, (const char*) NULL);
+  tempfn=private_temp;
+  cioallec=fdopen(tempfd,"w");
+  if(cioallec == NULL) {
+    (void) close(tempfd);
+    (void) remove(tempfn);
+  }
+#else
+  cioallec=ick_debfopen(tempfn,"w");
+#endif
   if(cioallec == NULL)
     ick_lose(IE888, -1, (const char*) NULL);
   (void) fprintf(cioallec,"void ick_doresume(unsigned short,int);\n");
@@ -2652,7 +2668,11 @@ int main(int argc, char *argv[])
     compiler = CC;
 
   /* Parse the options. */
-  if (argc > 1 && !strcmp(argv[1], "--syntax-metadata")) {
+  if (argc > 1 && (!strcmp(argv[1], "--syntax-metadata")
+#if defined(HAVE_UNISTD_H) && !defined(__DJGPP__)
+                   || !strcmp(argv[1], "--syntax-metadata-private")
+#endif
+                   )) {
     const char *suffix = argc == 3 ? strrchr(argv[2], '.') : NULL;
     if (!suffix || strcmp(suffix, ".i") || argv[2][0] == '-') {
       fprintf(stderr, "Usage: ick --syntax-metadata <file.i>\n");
