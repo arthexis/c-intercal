@@ -1,0 +1,51 @@
+# C-INTERCAL optimization research
+
+Upstream: https://gitlab.com/esr/intercal, identified in the maintainer's
+README at https://www.catb.org/~esr/intercal/README.html.
+Pristine 0.30 tag: 1f1710d5417a9e1419141bed7e6f0662190ee4d2.
+Debian original 0.30 archive SHA-256:
+b38b62a61a3cb5b0d3ce9f2d09c97bd74796979d532615073025a7fff6be1715.
+The entire src directory matches the Git tag. The archive additionally
+contains generated build/parser files absent from the Git checkout.
+This is a GitLab-derived independent repository, not a GitHub network
+fork. No claim that 0.30 is the latest release.
+
+Upstream COPYING, copyright notices, skeleton exceptions and manual
+license terms are preserved. New compiler changes and standalone
+benchmark/CI code are offered under GPL-2.0-or-later. No proprietary
+integration code or credentials are included. Main initially preserves
+the tag; optimization/0.30 is the review branch.
+
+Four separate commits implement the bounded scalar stashbox cache,
+binary SELECT, guarded -N arithmetic and eleven-entry expansion.
+Arithmetic is opt-in (-b -OfN). Runtime improvements apply without
+-N; the nonbinary SELECT path is unchanged. No downstream pin changes.
+
+## Verification
+
+Use ci/build.sh /tmp/ick-verification, then ci/regress.sh on stock and
+candidate trees with -b and on candidate with '-b -OfN'.
+Use ci/contracts.sh STOCK CANDIDATE RESULTS and benchmarks/compare.py
+--stock STOCK --candidate CANDIDATE --case sieve --output report.json.
+The original 0.30 pit Makefile has malformed prerequisites and its
+regresscheck signals failure via text, not exit status. The runner
+supplies executable prerequisites to original test recipes, checks
+FAILED output and separately runs icat. This is the upstream pit
+suite, not additional upstream fuzz or distcheck targets.
+
+## Initial ARM64 evidence
+
+Cortex-A72, three repetitions, full output oracle. Stock and candidate
+runtime libraries compiled from source. The remote job limit interrupted
+OIL compilation; both local builds reused identical previously built
+OIL optimizer objects. CI builds from scratch. CPU medians in ms:
+
+| Workload | C | CPython | Stock | Runtime | Runtime + -N |
+|---|---:|---:|---:|---:|---:|
+| 500k arithmetic | 5.297 | 241.256 | 1025.659 | 743.045 | 35.545 |
+| Sieve <65536 | 5.702 | 154.334 | 213.459 | 151.597 | 36.177 |
+
+All 6542 primes verified. Actual-runtime stash contract and 2,971,040
+SELECT comparisons against stock passed. The full local pit regression
+attempt timed out at the remote 60-second limit; CI runs it on both
+architectures. No universal conformance or resource-failure claim.
