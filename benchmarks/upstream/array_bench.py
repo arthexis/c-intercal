@@ -22,7 +22,7 @@ def main():
           rounds=12800 if depth==1 else 200
           for workload in ("read","one-write","all-write"):
             oracle=f"{rounds*depth*(depth+13 if workload=='all-write' else 14)}\n".encode()
-            for mode in ("stock","cow","adaptive"):
+            for mode in ("stock","cow","adaptive","page"):
                 args=[mode,workload,str(n),str(depth)]
                 q=subprocess.run([str(d/"alloc"),*args],capture_output=True,check=True,timeout=30)
                 if q.stdout!=oracle:raise RuntimeError(f"{workload}: {q.stdout!r} != {oracle!r}")

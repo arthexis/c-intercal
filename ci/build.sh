@@ -17,7 +17,7 @@ for mode in stock candidate; do
       cp "$root/$f" "$work/$mode/$f"
     done
     # Keep the generated distribution manifest in sync without autoreconf.
-    sed -i 's/EXTRA_DIST = pit etc BUGS/EXTRA_DIST = src\/native-syslib.h pit etc BUGS/' "$work/$mode/buildaux/Makefile.in"
+    sed -i 's/EXTRA_DIST = pit etc BUGS/EXTRA_DIST = src\/native-syslib.h src\/array-pages.h pit etc BUGS/' "$work/$mode/buildaux/Makefile.in"
     touch "$work/$mode/buildaux/Makefile.in"
   fi
   (cd "$work/$mode"

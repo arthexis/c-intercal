@@ -33,6 +33,29 @@ def main():
         "DO READ OUT ,1 SUB #1"]),False,b"7\n",None),
       ("input",prog(["DO ,1 <- #2","DO ,1 SUB #1 <- #7","DO STASH ,1",
         "DO WRITE IN ,1","DO RETRIEVE ,1","DO READ OUT ,1 SUB #1"]),True,b"7\n",None)]
+    cases += [
+      ("page-proven-read",prog(["DO ,1 <- #32769","DO ,1 SUB #2049 <- #8","DO STASH ,1",
+        "DO .11 <- ,1 SUB #2049","DO ,1 SUB #2049 <- #9","DO .12 <- ,1 SUB #2049",
+        "DO RETRIEVE ,1","DO READ OUT .11 + .12 + ,1 SUB #2049"]),
+        True,b"8\n9\n8\n",None),
+      ("page-boundary",prog(["DO ,1 <- #32769","DO ,1 SUB #2048 <- #7",
+        "DO ,1 SUB #2049 <- #8","DO ,1 SUB #32769 <- #9","DO STASH ,1",
+        "DO ,1 SUB #2048 <- #10","DO ,1 SUB #2049 <- #11","DO ,1 SUB #32769 <- #12",
+        "DO RETRIEVE ,1","DO READ OUT ,1 SUB #2048 + ,1 SUB #2049 + ,1 SUB #32769"]),
+        True,b"7\n8\n9\n",None),
+      ("page-wide",prog(["DO ;1 <- #16385","DO ;1 SUB #16385 <- #65535$#65535",
+        "DO STASH ;1","DO ;1 SUB #16385 <- #9","DO RETRIEVE ;1",
+        "DO READ OUT ;1 SUB #16385"]),True,b"4294967295\n",None),
+      ("page-resize",prog(["DO ,1 <- #32769","DO ,1 SUB #32769 <- #7","DO STASH ,1",
+        "DO ,1 <- #2 BY #3","DO ,1 SUB #2 #3 <- #42","DO RETRIEVE ,1",
+        "DO READ OUT ,1 SUB #32769"]),True,b"7\n",None),
+      ("page-input",prog(["DO ,1 <- #32769","DO ,1 SUB #1 <- #7","DO STASH ,1",
+        "DO WRITE IN ,1","DO RETRIEVE ,1","DO READ OUT ,1 SUB #1"]),True,b"7\n",None),
+      ("page-output",prog(["DO ,1 <- #16385","DO WRITE IN ,1","DO STASH ,1",
+        "DO ,1 SUB #1 <- #7","DO READ OUT ,1","DO RETRIEVE ,1","DO READ OUT ,1 SUB #1"]),
+        True,None,None),
+      ("page-invalid",prog(["DO ,1 <- #32769","DO STASH ,1",
+        "DO .11 <- ,1 SUB #32770","DO READ OUT .11"]),True,None,b"ICL241I")]
     # Exercise the upstream backtracking program with actual stashed arrays.
     t=(tree/"pit/tests/permute.i").read_text().replace("DO .1 <- #0","DO ,1 <- #2\n\tDO ,1 SUB #1 <- #7\n\tDO STASH ,1\n\tDO .1 <- #0",1)
     cases.append(("backtracking",t,False,None,None))
@@ -41,15 +64,15 @@ def main():
       d=Path(tmp);f=d/"program.i"
       for name,t,admit,expected,error in cases:
         f.write_text(t);results=[];flags=["-b","-m"] if name=="backtracking" else ["-b","-Of"]
-        for extra,disable in (([],False),(["-N"],False),(["-N"],True)):
+        for extra,flags_c in (([],[]),(["-N"],[]),(["-N"],["-DICK_DISABLE_ARRAY_COW"]),(["-N"],["-DICK_EXPERIMENTAL_PAGES"]),(["-N"],["-DICK_EXPERIMENTAL_PAGES","-DICK_DISABLE_ARRAY_COW"])):
           subprocess.run([str(tree/"ick"),*flags,*extra,"-c",f.name],cwd=d,env=env,check=True,capture_output=True,timeout=30)
           c=f.with_suffix(".c");s=c.read_text();exe=d/"program"
           lib="libickmt.a" if name=="backtracking" else "libick.a"
-          subprocess.run(["gcc","-O2",*(["-DICK_DISABLE_ARRAY_COW"] if disable else []),"-I"+str(tree),str(c),str(tree/lib),"-o",str(exe)],check=True,capture_output=True,timeout=30)
+          subprocess.run(["gcc","-O2",*flags_c,"-I"+str(tree),str(c),str(tree/lib),"-o",str(exe)],check=True,capture_output=True,timeout=30)
           q=subprocess.run([str(exe),"+wimpmode"],input=b"AB",cwd=d,capture_output=True,timeout=30)
           results.append((q.returncode,q.stdout,q.stderr,"ick_array_adaptive_enable();" in s,s.count("/* proven array bounds */")))
-        off,on,disabled=results
-        if off[:3]!=on[:3] or off[:3]!=disabled[:3] or off[3] or on[3]!=admit or (expected is not None and (on[0] or on[1]!=expected)) or (error and error not in on[2]) or (name=="bounds" and not on[4]):
+        off,on,disabled,paged,paged_disabled=results
+        if off[:3]!=on[:3] or off[:3]!=disabled[:3] or off[:3]!=paged[:3] or off[:3]!=paged_disabled[:3] or off[3] or on[3]!=admit or (expected is not None and (on[0] or on[1]!=expected)) or (error and error not in on[2]) or (name in ("bounds","page-proven-read") and not on[4]):
             raise RuntimeError(f"{name}: {results!r}")
         row=dict(case=name,admitted=on[3],proven_reads=on[4],exit=on[0],lines=len(on[1].splitlines()));print(row,flush=True);rows.append(row)
     a.output.write_text(json.dumps(rows,indent=2)+"\n")
