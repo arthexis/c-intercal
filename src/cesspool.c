@@ -370,6 +370,7 @@ struct shared_array {
   size_t refs;
   unsigned int type,index;
   unsigned long born;
+  int nested;
 };
 static struct shared_array *shared_arrays[ICK_SHARED_BUCKETS];
 static int array_cow;
@@ -410,12 +411,24 @@ static struct array_policy *array_policy(unsigned int type,unsigned int index)
   }
   return p;
 }
+/* The active stack is authoritative; cap the hint lookup cost.
+ * Missing a distant entry only changes the optimization policy. */
+static int array_nested(unsigned int type,unsigned int index)
+{
+  const ick_stashbox *sp=ick_first ? ick_first->ick_next : NULL;
+  unsigned int budget=32;
+  while (sp && budget--) {
+    if (sp->type==type && sp->index==index) return 1;
+    sp=sp->ick_next;
+  }
+  return 0;
+}
 static void array_observe(const struct shared_array *e,int mutation)
 {
   struct array_policy *p;
   if (array_cow!=2) return;
   p=array_policy(e->type,e->index);
-  if (mutation && e->refs==2 && array_epoch-e->born<=4UL) {
+  if (mutation && !e->nested && e->refs==2 && array_epoch-e->born<=4UL) {
     if (p->score<4) ++p->score;
   } else if (p->score>0) --p->score;
 }
@@ -432,6 +445,7 @@ static int array_share(const ick_array *a,unsigned int type,unsigned int index)
   size_t prod=1;
   unsigned i;
   struct array_policy *policy;
+  int nested=0;
   if (!array_cow || !a->rank || !a->dims) return 0;
   for (i=0;i<a->rank;++i) {
     if (!a->dims[i] || a->dims[i]>(size_t)INT_MAX/prod) return 0;
@@ -446,14 +460,15 @@ static int array_share(const ick_array *a,unsigned int type,unsigned int index)
     ++(*p)->refs;
   } else {
     if (array_cow==2) {
+      nested=array_nested(type,index);
       policy=array_policy(type,index);
       /* Periodically reprobe so changed workloads can recover. */
-      if (policy->score>=3 && (++policy->probes%16U)!=0) return 0;
+      if (!nested && policy->score>=3 && (++policy->probes%16U)!=0) return 0;
     }
     entry=array_cow==2 && shared_cached ? shared_cache[--shared_cached] : malloc(sizeof *entry);
     if (!entry) return 0;
     entry->dims=a->dims; entry->refs=2; entry->next=NULL;
-    entry->type=type; entry->index=index; entry->born=array_epoch; *p=entry;
+    entry->type=type; entry->index=index; entry->born=array_epoch; entry->nested=nested; *p=entry;
   }
   return 1;
 }
