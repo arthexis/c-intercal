@@ -13,7 +13,7 @@ mkdir "$work/sysroot" "$work/data"
 tar -xf "$sysroot" -C "$work/sysroot"
 cp src/ick-wrap.c "$work/data/"
 cp pit/lib/*.*i "$work/data/"
-emcc -O0 -fcommon -Wno-implicit-function-declaration -I. -Isrc \
+emcc -O0 -fno-common -Wno-implicit-function-declaration -I. -Isrc \
   -DYYDEBUG -DICK_HAVE_STDINT_H=1 \
   '-DICKCSKELDIR="/ick-data"' '-DICKSYSDIR="/ick-data"' \
   src/feh2.c src/dekludge.c src/ick_lose.c src/fiddle.c src/perpet.c \
@@ -27,7 +27,7 @@ mkdir -p "$out/runtime"
 # Runtime objects use the same wasi-libc sysroot as in-browser Clang.
 for src in src/cesspool.c src/numerals.c src/ick_lose.c src/fiddle.c \
     src/arrgghh.c src/clc-cset.c src/uncommon.c atari.c baudot.c ebcdic.c latin1.c; do
-  clang-18 --target=wasm32-wasi --sysroot="$work/sysroot" -fwasm-exceptions -mllvm -wasm-enable-sjlj -O1 -fcommon \
+  clang-18 --target=wasm32-wasi --sysroot="$work/sysroot" -fwasm-exceptions -mllvm -wasm-enable-sjlj -O1 -fno-common \
     -Wno-implicit-function-declaration -I. -Isrc -DICK_HAVE_STDINT_H=1 \
     -c "$src" -o "$work/$(basename "$src" .c).o"
 done
