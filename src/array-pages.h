@@ -13,6 +13,70 @@ struct ick_page_table {
 static int array_pages;
 static struct ick_page_table *page_tables[256];
 void ick_array_pages_enable(void) { if (array_cow==2) array_pages=1; }
+void ick_array_auto_enable(void) { if (array_cow==2) array_pages=2; }
+/* Bounded non-owning locality hints. Exact bitmap up to 64 pages. */
+struct locality_hint {
+  const ick_array *owner;
+  size_t bytes;
+  uint64_t dirty;
+  unsigned score,tracking;
+};
+static struct locality_hint locality[256];
+static struct locality_hint *locality_get(unsigned type,const ick_array *a)
+{
+  struct locality_hint *h;
+  size_t width=type==ick_TAIL?sizeof(ick_type16):sizeof(ick_type32),bytes;
+  if (array_pages!=2 || a->rank!=1 || !a->dims ||
+      a->dims[0]>64U*ICK_PAGE_BYTES/width) return NULL;
+  bytes=a->dims[0]*width;
+  if (bytes<32768U) return NULL;
+  h=locality+(((size_t)a/sizeof(void*))%256U);
+  if (h->owner!=a || h->bytes!=bytes) {
+    memset(h,0,sizeof *h); h->owner=a; h->bytes=bytes;
+  }
+  return h;
+}
+static void locality_sample(struct locality_hint *h)
+{
+  unsigned dirty=0;
+  uint64_t mask;
+  if (!h || !h->tracking) return;
+  mask=h->dirty;
+  while (mask) { mask &= mask-1; ++dirty; }
+  if (dirty && dirty<=((h->bytes-1)/ICK_PAGE_BYTES+1)/4) {
+    if (h->score<8) ++h->score;
+  } else {
+    unsigned penalty=dirty?3:1;
+    h->score=h->score>penalty?h->score-penalty:0;
+  }
+  h->tracking=0; h->dirty=0;
+}
+static int locality_stash(unsigned type,unsigned index,const ick_array *a)
+{
+  struct locality_hint *h;
+  if (array_pages==1) return 1;
+  h=locality_get(type,a);
+  if (!h) return 0;
+  locality_sample(h);
+  h->tracking=1;
+  return h->score>=3 && array_nested(type,index);
+}
+static void locality_write(unsigned type,const ick_array *a,size_t index)
+{
+  struct locality_hint *h=locality_get(type,a);
+  size_t width=type==ick_TAIL?sizeof(ick_type16):sizeof(ick_type32);
+  if (h && h->tracking) h->dirty |= UINT64_C(1) << (index*width/ICK_PAGE_BYTES);
+}
+static void locality_bulk(unsigned type,const ick_array *a)
+{
+  struct locality_hint *h=locality_get(type,a);
+  if (h && h->tracking) h->dirty=UINT64_MAX;
+}
+static void locality_restore(unsigned type,const ick_array *a)
+{
+  locality_sample(locality_get(type,a));
+}
+
 static struct ick_page_table **page_find(const ick_array *a)
 {
   struct ick_page_table **p=page_tables+(((size_t)a->dims/sizeof(size_t))%256U);
@@ -44,7 +108,7 @@ static int page_release(ick_array *a)
 {
   struct ick_page_table **p,*t;
   size_t i;
-  if (!array_pages || !a->rank || !a->dims) return 0;
+  if (!array_pages || !a->rank || !a->dims || a->data.tail) return 0;
   p=page_find(a); t=*p;
   if (!t) return 0;
   *p=t->next;
@@ -102,7 +166,7 @@ static void page_materialize(unsigned type,ick_array *a)
   struct ick_page_table **p,*t;
   unsigned char *data;
   size_t i,n;
-  if (!array_pages || !a->rank || !a->dims) return;
+  if (!array_pages || !a->rank || !a->dims || a->data.tail) return;
   p=page_find(a); t=*p; if (!t) return;
   data=malloc(t->bytes);
   if (!data) ick_lose(IE241,ick_lineno,(const char*)NULL);
@@ -121,7 +185,7 @@ static void *page_access(unsigned type,ick_array *a,size_t index,int write)
   struct ick_page *p,*q;
   size_t width=type==ick_TAIL?sizeof(ick_type16):sizeof(ick_type32);
   size_t offset,k;
-  if (!array_pages || !a->rank || !a->dims) return NULL;
+  if (!array_pages || !a->rank || !a->dims || a->data.tail) return NULL;
   t=*page_find(a); if (!t) return NULL;
   offset=index*width; k=offset/ICK_PAGE_BYTES; offset%=ICK_PAGE_BYTES;
   p=t->pages[k];
