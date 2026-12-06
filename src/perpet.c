@@ -1621,6 +1621,57 @@ static void native_overflow_induction(void)
     }
   }
 }
+/* Experimental compact emission, not a replacement arithmetic library.
+ * Start from EVERY user tuple (including native fallback calls). Preserve
+ * all potential NEXT targets and continuations, and abstention targets.
+ * RESUME can only consume a continuation created by a retained NEXT.
+ * Keep the original tuple numbering, line numbers and abstention arrays.
+ * Admission requires the byte-verified canonical library and no aliases
+ * or dynamic transfers; unknown library constructs reject pruning. */
+static unsigned char *compact_syslib_live;
+static void compact_syslib_analyse(void)
+{
+  const char *opt=getenv("ICK_EXPERIMENTAL_COMPACT_SYSLIB");
+  int n=0,i,j,changed=1;
+  unsigned char *live;
+  free(compact_syslib_live); compact_syslib_live=NULL;
+  if (!opt || strcmp(opt,"1") || !native_arithmetic_prefix ||
+      native_arithmetic_prefix!=native_flow_prefix || opoverused) return;
+  while (tuples[n].type) ++n;
+  if (n<=native_flow_prefix || n>65535) return;
+  for (i=native_flow_prefix;i<n;++i) {
+    tuple *t=tuples+i;
+    if (t->ncomefrom || t->maybe || t->preproc || t->setweave ||
+        t->onceagainflag!=onceagain_NORMAL) return;
+    switch (t->type) {
+      case GETS: case NEXT: case RESUME: case FORGET: case STASH:
+      case RETRIEVE: case IGNORE: case REMEMBER: case ABSTAIN:
+      case REINSTATE: case GIVE_UP: case UNKNOWN: case SPLATTERED:
+        break;
+      default: return;
+    }
+    if (t->type==NEXT && (!t->nexttarget || t->nexttarget>(unsigned)n)) return;
+    if ((t->type==ABSTAIN || t->type==REINSTATE) &&
+        (!t->u.target || t->u.target>(unsigned)n)) return;
+  }
+  live=calloc((size_t)n,1);
+  if (!live) return;
+  memset(live,1,(size_t)native_flow_prefix);
+  while (changed) {
+    changed=0;
+    for (i=0;i<n;++i) if (live[i]) {
+      tuple *t=tuples+i;
+      if (t->type==NEXT) j=(int)t->nexttarget-1;
+      else if (t->type==ABSTAIN || t->type==REINSTATE) j=(int)t->u.target-1;
+      else j=-1;
+      if (j>=0 && j<n && !live[j]) {live[j]=1;changed=1;}
+      if (i+1<n && !live[i+1] &&
+          !((t->type==RESUME || t->type==GIVE_UP) &&
+            native_flow_ordinary(t))) {live[i+1]=1;changed=1;}
+    }
+  }
+  compact_syslib_live=live;
+}
 static void run_optimiser(void)
 {
   tuple *tp;
@@ -1653,6 +1704,7 @@ static void run_optimiser(void)
   native_dead_store_analyse();
   native_fusion_analyse();
   native_overflow_induction();
+  compact_syslib_analyse();
   /* Emit only labels referenced by a native edge, including optional
    * fusion and forced-fallback configurations. Original L/case labels
    * are independent and must not be removed. */
@@ -2189,6 +2241,7 @@ static void generate_code(FILE *ifp, FILE *ofp,
 	 case 'G':	/* degenerated code */
 	   for (tp = tuples, i = 0; tp->type; tp++, i++)
 	   {
+             if (compact_syslib_live && !compact_syslib_live[i]) continue;
 	     emit(tp, ofp);
 	     if (i == bugline)
 	       (void) fprintf(ofp, "    ick_lose(IE774, ick_lineno, "
