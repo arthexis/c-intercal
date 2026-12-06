@@ -12,6 +12,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - id: build
         run: |
           mkdir -p "$RUNNER_TEMP/results"
@@ -21,7 +23,7 @@ jobs:
           ci/regress.sh "$RUNNER_TEMP/build/stock" -b
       - name: Upstream regression suite (candidate default)
         if: always() && steps.build.outcome == 'success'
-        run: ci/regress.sh "$RUNNER_TEMP/build/candidate" -b; rc=$?; exit "$rc"
+        run: ci/regress.sh "$RUNNER_TEMP/build/candidate" -b
       - name: Upstream regression suite (candidate native)
         if: always() && steps.build.outcome == 'success'
         run: ci/regress.sh "$RUNNER_TEMP/build/candidate" '-b -OfN'
