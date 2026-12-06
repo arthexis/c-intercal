@@ -19,6 +19,9 @@ for (const [source, good] of sources) {
   } else {
     assert.notEqual(status,0);
     assert.ok(stderr);
+    // Emscripten Node glue records the expected guest failure in the host.
+    // Clear only after validating the negative case; assertion failures still fail CI.
+    process.exitCode=0;
   }
 }
 console.log("WASM native C-INTERCAL emitter contract passed");
