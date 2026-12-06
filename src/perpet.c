@@ -88,6 +88,7 @@ extern int yyparse(void);
 int yydebug;
 
 /* compilation options */
+static bool syntax_metadata;
 bool compile_only; 	/* just compile into C, don't run the linker */
 bool ick_traditional;	/* insist on strict INTERCAL-72 conformance */
 bool nocompilerbug;	/* disable error IE774 */
@@ -255,6 +256,7 @@ static void abend(int signim)
 static void print_usage(const char *prog, const char *options)
 {
   fprintf(stderr,"Usage: %s [-%s] <file> [<file> ...]\n",prog,options);
+  fprintf(stderr,"       %s --syntax-metadata <file.i> (JSON; no code generation)\n",prog);
   fprintf(stderr,"\t-b\t:reduce the probability of E774 to zero\n");
   fprintf(stderr,"\t-c\t:compile INTERCAL to C, but don't compile C\n");
   fprintf(stderr,"\t-d\t:print yacc debugging information (implies -c)\n");
@@ -2025,6 +2027,54 @@ static void prelink(int argc, char *argv[], int oldoptind,
 }
 
 
+/* Versioned, numeric-only metadata before codecheck rewrites targets.
+ * Include implicit library definitions just as normal compilation does.
+ * No source text, generated C, optimizer, or external compiler invocation. */
+static void metadata_array(const char *name, const unsigned char *seen)
+{
+  unsigned int n;
+  bool first = true;
+  printf(",\"%s\":[", name);
+  for (n = 1; n <= 65535; ++n)
+    if (seen[n]) {
+      printf("%s%u", first ? "" : ",", n);
+      first = false;
+    }
+  printf("]");
+}
+
+static int emit_syntax_metadata(void)
+{
+  static unsigned char definitions[65536], calls[65536], other[65536],
+    onespots[65536], twospots[65536];
+  tuple *tp;
+  atom *op;
+  for (tp = tuples; tp->type; ++tp) {
+    if (tp->label && tp->label <= 65535) {
+      if (definitions[tp->label]) ick_lose(IE182, tp->ick_lineno, (const char *)NULL);
+      definitions[tp->label] = 1;
+    }
+    if (tp->type == NEXT || tp->type == ABSTAIN || tp->type == REINSTATE ||
+        tp->type == COME_FROM || tp->type == FROM || tp->type == NEXTFROMLABEL) {
+      if (tp->u.target && tp->u.target <= 65535)
+        (tp->type == NEXT ? calls : other)[tp->u.target] = 1;
+    }
+  }
+  for (op = oblist; op < obdex; ++op)
+    if (op->extindex && op->extindex <= 65535) {
+      if (op->type == ick_ONESPOT) onespots[op->extindex] = 1;
+      if (op->type == ick_TWOSPOT) twospots[op->extindex] = 1;
+    }
+  printf("{\"version\":1");
+  metadata_array("definitions", definitions);
+  metadata_array("next", calls);
+  metadata_array("other_targets", other);
+  metadata_array("onespots", onespots);
+  metadata_array("twospots", twospots);
+  printf("}\n");
+  return fflush(stdout) == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
 /*@-redef@*/
 int main(int argc, char *argv[])
 /*@=redef@*/
@@ -2062,7 +2112,18 @@ int main(int argc, char *argv[])
     compiler = CC;
 
   /* Parse the options. */
-  parse_options(argc, argv);
+  if (argc > 1 && !strcmp(argv[1], "--syntax-metadata")) {
+    const char *suffix = argc == 3 ? strrchr(argv[2], '.') : NULL;
+    if (!suffix || strcmp(suffix, ".i") || argv[2][0] == '-') {
+      fprintf(stderr, "Usage: ick --syntax-metadata <file.i>\n");
+      return EXIT_FAILURE;
+    }
+    syntax_metadata = true;
+    nocompilerbug = true;
+    useickec = true;
+    compile_only = true;
+    optind = 2;
+  } else parse_options(argc, argv);
 
   (void) signal(SIGSEGV, abend);
 #ifdef SIGBUS
@@ -2250,6 +2311,7 @@ int main(int argc, char *argv[])
 
       /* Check if we should auto add the system library. */
       check_syslib(buf2, sizeof buf2, &needsyslib, argv[0], ick_sysdir);
+      if (syntax_metadata) return emit_syntax_metadata();
 
       /*
        * Now propagate type information up the expression tree.
