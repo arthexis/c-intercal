@@ -1111,6 +1111,32 @@ static void native_snapshot_analyse(void)
     ++slots;
   }
 }
+/* These predicates are textual macros, not cached state: each call
+ * re-evaluates the original guards at the original sequence point. */
+static void native_shared_guards(FILE *fp)
+{
+  atom *v;
+  unsigned long ix[6],tx[5];
+  unsigned int found=0,j;
+  if (!native_arithmetic_prefix || opoverused) return;
+  for (v=oblist;v<obdex;++v) {
+    if (v->type==ick_ONESPOT && v->extindex>=1 && v->extindex<=6) {
+      ix[v->extindex-1]=v->intindex; found|=1U<<(v->extindex-1);
+    }
+    if (v->type==ick_TWOSPOT && v->extindex>=1 && v->extindex<=5) {
+      tx[v->extindex-1]=v->intindex; found|=1U<<(v->extindex+5);
+    }
+  }
+  if (found!=2047) return;
+  fprintf(fp,"#define ICK_SYSLIB_REGISTERS (1");
+  for (j=0;j<6;++j)
+    fprintf(fp,native_never_ignored(ick_ONESPOT,ix[j])?
+      " && ICK_DF_GUARD(!ick_oneforget[%lu])":" && !ick_oneforget[%lu]",ix[j]);
+  for (j=0;j<5;++j)
+    fprintf(fp,native_never_ignored(ick_TWOSPOT,tx[j])?
+      " && ICK_DF_GUARD(!ick_twoforget[%lu])":" && !ick_twoforget[%lu]",tx[j]);
+  fprintf(fp,")\n");
+}
 static void native_register_declarations(FILE *fp)
 {
   int type,i;
@@ -1131,6 +1157,7 @@ static void native_register_declarations(FILE *fp)
     }
   if (native_arithmetic_prefix)
     fprintf(fp,"#ifdef ICK_DISABLE_SCALAR_DATAFLOW\n#define ICK_DF_GUARD(x) (x)\n#define ICK_DF_ALIAS(c,d,f) (f)\n#else\n#define ICK_DF_GUARD(x) 1\n#define ICK_DF_ALIAS(c,d,f) ((c)?(d):(f))\n#endif\n");
+  native_shared_guards(fp);
   for (type=0;type<2;++type)
     for (i=0;i<(type?ntwospots:nonespots) && i<65536;++i)
       if (native_promoted[type][i])
