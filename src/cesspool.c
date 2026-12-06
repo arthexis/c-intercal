@@ -361,6 +361,82 @@ extern int ick_clc_cset_convert(const char* in, /*@partial@*/ char* out, const c
 				const char* outcset, int padstyle, size_t outsize,
 				/*@null@*/ FILE* errsto);
 
+/* Closed-program COW: preserve the legacy array descriptor ABI.
+ * Only shared dimension/data pairs need a registry entry. */
+#define ICK_SHARED_BUCKETS 256
+struct shared_array {
+  struct shared_array *next;
+  size_t *dims;
+  size_t refs;
+};
+static struct shared_array *shared_arrays[ICK_SHARED_BUCKETS];
+static int array_cow;
+void ick_array_cow_enable(void) { array_cow=1; }
+
+static struct shared_array **shared_find(size_t *dims)
+{
+  struct shared_array **p=shared_arrays+(((size_t)dims/sizeof(size_t))%ICK_SHARED_BUCKETS);
+  while (*p && (*p)->dims!=dims) p=&(*p)->next;
+  return p;
+}
+static int array_share(const ick_array *a)
+{
+  struct shared_array **p,*entry;
+  size_t prod=1;
+  unsigned i;
+  if (!array_cow || !a->rank || !a->dims) return 0;
+  for (i=0;i<a->rank;++i) {
+    if (!a->dims[i] || a->dims[i]>(size_t)INT_MAX/prod) return 0;
+    prod*=a->dims[i];
+  }
+  p=shared_find(a->dims);
+  if (*p) {
+    if ((*p)->refs==SIZE_MAX) return 0;
+    ++(*p)->refs;
+  } else {
+    entry=malloc(sizeof *entry);
+    if (!entry) return 0;
+    entry->dims=a->dims; entry->refs=2; entry->next=NULL; *p=entry;
+  }
+  return 1;
+}
+static int array_unshare(const ick_array *a)
+{
+  struct shared_array **p,*entry;
+  if (!array_cow || !a->rank || !a->dims) return 0;
+  p=shared_find(a->dims);
+  if (!*p) return 0;
+  entry=*p;
+  if (--entry->refs==1) { *p=entry->next; free(entry); }
+  return 1;
+}
+static void array_release(unsigned int type, ick_array *a)
+{
+  if (!a->rank || array_unshare(a)) return;
+  free(a->dims);
+  if (type==ick_TAIL) free(a->data.tail);
+  else free(a->data.hybrid);
+}
+static void array_detach(unsigned int type, ick_array *a)
+{
+  size_t bytes,prod=1,*dims;
+  void *data;
+  unsigned i;
+  if (!array_cow || !a->rank || !a->dims || !*shared_find(a->dims)) return;
+  bytes=type==ick_TAIL?sizeof(ick_type16):sizeof(ick_type32);
+  for (i=0;i<a->rank;++i) prod*=a->dims[i];
+  if (prod>SIZE_MAX/bytes) ick_lose(IE241,ick_lineno,(const char*)NULL);
+  dims=malloc(a->rank*sizeof *dims);
+  data=malloc(prod*bytes);
+  if (!dims || !data) ick_lose(IE241,ick_lineno,(const char*)NULL);
+  memcpy(dims,a->dims,a->rank*sizeof *dims);
+  memcpy(data,type==ick_TAIL?(void*)a->data.tail:(void*)a->data.hybrid,prod*bytes);
+  array_unshare(a);
+  a->dims=dims;
+  if (type==ick_TAIL) a->data.tail=data;
+  else a->data.hybrid=data;
+}
+
 static void clcbinin(unsigned int type, ick_array *a, bool forget)
 {
   size_t i;
@@ -484,6 +560,7 @@ void ick_binin(unsigned int type, ick_array *a, bool forget)
 
   if(!ick_cesspoolin) ick_cesspoolin=stdin; /* AIS */
 
+  if (!forget) array_detach(type,a);
   if(ick_clcsem) {clcbinin(type, a, forget); return;} /* AIS */
 
   for (i = 0 ; i < a->dims[0] ; i++) {
@@ -608,6 +685,15 @@ unsigned int ick_assign(char *dest, unsigned int type, bool forget,
     return (void*)&(a->data.hybrid[address]);
 }
 
+/* Fixed-arity rank-one access; no varargs or rank loop. */
+void *ick_aref1(unsigned int type, ick_array *a, unsigned int v, int write)
+{
+  if (a->rank!=1 || !v || (size_t)v>a->dims[0])
+    ick_lose(IE241,ick_lineno,(const char*)NULL);
+  if (write) array_detach(type,a);
+  return type==ick_TAIL?(void*)(a->data.tail+v-1):(void*)(a->data.hybrid+v-1);
+}
+
 #ifdef HAVE_STDARG_H
 void ick_resize(unsigned int type, ...)
 #else
@@ -648,9 +734,12 @@ void ick_resize(va_alist) va_dcl
 
   r = va_arg(ap, unsigned int);
   if (!forget) {
+    if (array_cow && a->rank) {
+      array_release(type,a);
+      a->dims=NULL; a->data.tail=NULL;
+    }
     a->rank = r;
-    if (a->dims)
-      free((char*)a->dims);
+    if (a->dims) free((char*)a->dims);
     a->dims = malloc(a->rank * sizeof(*(a->dims)));
     if (a->dims == NULL)
       ick_lose(IE241, ick_lineno, (const char *)NULL);
@@ -766,6 +855,7 @@ void ick_stash(unsigned int type, unsigned int index, void *from, ick_overop* oo
     unsigned int i;
     ick_first->save.a = (ick_array*)malloc(sizeof(ick_array));
     if (ick_first->save.a == NULL) ick_lose(IE222, ick_lineno, (const char *)NULL);
+    if (array_share(a)) { *ick_first->save.a=*a; return; }
     ick_first->save.a->rank = a->rank;
     ick_first->save.a->dims = malloc(a->rank * sizeof(*(ick_first->save.a->dims)));
     if (ick_first->save.a->dims == NULL) ick_lose(IE222, ick_lineno, (const char *)NULL);
@@ -812,12 +902,8 @@ void ick_retrieve(void *to, unsigned int type, unsigned int index,
       /*@-branchstate@*/ /* it's a union, so one valid is correct */
 
       if (a->rank) {
-	free(a->dims);
-	if (type == ick_TAIL)
-	  free(a->data.tail);
-	else
-	  free(a->data.hybrid);
-	memcpy(to, (const char*)sp->save.a, sizeof(ick_array));
+        array_release(type,a);
+        memcpy(to, (const char*)sp->save.a, sizeof(ick_array));
       }
       /*@=branchstate@*/
       /* AIS: there isn't a memory leak here, because we memcpyd the
@@ -830,11 +916,12 @@ void ick_retrieve(void *to, unsigned int type, unsigned int index,
     }
   }
   else if (type == ick_TAIL || type == ick_HYBRID) {
-    free(sp->save.a->dims);
-    if (type == ick_TAIL)
-      free(sp->save.a->data.tail);
-    else
-      free(sp->save.a->data.hybrid);
+    if (sp->save.a->rank) array_release(type,sp->save.a);
+    else {
+      free(sp->save.a->dims);
+      if (type==ick_TAIL) free(sp->save.a->data.tail);
+      else free(sp->save.a->data.hybrid);
+    }
     free(sp->save.a);
   }
   if ((type == ick_ONESPOT || type == ick_TWOSPOT) &&
