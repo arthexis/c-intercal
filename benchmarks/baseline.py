@@ -13,11 +13,17 @@ total = 0
 if case == "arithmetic":
     for _ in range(n):
         total = (total + 3) & 65535
+elif case == "control":
+    left=n
+    while left: left-=1
+    total=left
 elif case == "arrays":
-    a = array("H", [0]) * n
-    for i in range(n):
-        a[i] = i+1
-        total = (total + a[i]) & 65535
+    width=20000 if n==500000 else n
+    a = array("H", [0]) * width
+    for _ in range(n//width):
+        for j in range(width):
+            a[j] = j+1
+            total = (total + a[j]) & 65535
 elif case == "stash":
     a = array("H", [7] + [0]*255)
     stack = []

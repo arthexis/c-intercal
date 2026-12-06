@@ -66,6 +66,15 @@ def main():
       ("dynamic-shape",prog(["DO .1 <- #32769","DO ,1 <- .1",
         "DO ,1 SUB #2049 <- #7","DO STASH ,1","DO ,1 SUB #2049 <- #9",
         "DO RETRIEVE ,1","DO READ OUT ,1 SUB #2049"]),True,b"7\n",None)]
+    cases += [
+      ("unique-dynamic",prog(["DO .1 <- #32769","DO ,1 <- .1",
+        "DO .2 <- #32769","DO ,1 SUB .2 <- #7","DO READ OUT ,1 SUB .2"]),
+        True,b"7\n",None),
+      ("unique-mixed",prog(["DO ,1 <- #32769","DO ,2 <- #32769",
+        "DO .2 <- #2049","DO ,1 SUB .2 <- #7","DO ,2 SUB .2 <- #8",
+        "DO STASH ,2","DO ,1 SUB .2 <- #9","DO ,2 SUB .2 <- #10",
+        "DO RETRIEVE ,2","DO READ OUT ,1 SUB .2 + ,2 SUB .2"]),
+        True,b"9\n8\n",None)]
     # Exercise the upstream backtracking program with actual stashed arrays.
     t=(tree/"pit/tests/permute.i").read_text().replace("DO .1 <- #0","DO ,1 <- #2\n\tDO ,1 SUB #1 <- #7\n\tDO STASH ,1\n\tDO .1 <- #0",1)
     cases.append(("backtracking",t,False,None,None))
@@ -83,6 +92,7 @@ def main():
           q=subprocess.run([str(exe),"+wimpmode"],input=b"AB",cwd=d,capture_output=True,timeout=30)
           results.append((q.returncode,q.stdout,q.stderr,"ick_array_adaptive_enable();" in s,s.count("/* proven array bounds */")))
         off,on,disabled,paged,paged_disabled,auto,auto_disabled=results
+        if name in ("unique-dynamic","unique-mixed"):assert "/* proved snapshot-free */" in s
         if name in ("mixed-small-large","dynamic-shape"):
           assert "all array shapes below page threshold" not in s
           assert "/* proven mutation page */" in s

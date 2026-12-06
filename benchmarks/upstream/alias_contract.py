@@ -37,6 +37,17 @@ def fixtures():
         "DO .11 <- #10","DO .12 <- #3","DO .14 <- .13/'.11~.12'",
         "DO READ OUT .13","DO .13 <- #5","DO READ OUT .11 + .12 + .13",
         *common]),False,b"2\n5\n65535\n5\n15\n"
+    yield "plain-transfers",prog([
+        "DO .11 <- #65535","DO .14 <- .13/.11",
+        "DO .15 <- .11","DO :11 <- .15","DO .16 <- #0",
+        "DO READ OUT .13 + .15 + :11 + .16",*common
+        ]),True,b"65535\n65535\n65535\n0\n15\n"
+    yield "bound-guard-rebind",prog([
+        "DO .11 <- #7","DO .12 <- #9","DO STASH .1",
+        "DO .14 <- .1/.11","DO .2 <- #8","DO (1009) NEXT",
+        "DO .14 <- .1/.12","DO .2 <- #8","DO (1009) NEXT",
+        "DO READ OUT .3 + .11 + .12","DO RETRIEVE .1",*common
+        ]),True,b"17\n7\n9\n15\n"
     yield "wide-alias",prog([
         "DO :11 <- #0$#7","DO :12 <- #0$#3",
         "DO :14 <- :12/:11","DO :12 <- #0$#9",
