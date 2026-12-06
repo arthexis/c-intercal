@@ -1,0 +1,47 @@
+[
+  {
+    "case": "return-depth80",
+    "sites": [
+      2
+    ],
+    "exit": 0,
+    "lines": 1,
+    "diagnostic": null
+  },
+  {
+    "case": "return-overflow",
+    "sites": [
+      2
+    ],
+    "exit": 123,
+    "lines": 0,
+    "diagnostic": "ICL123I"
+  },
+  {
+    "case": "branch-depth80",
+    "sites": [
+      3
+    ],
+    "exit": 0,
+    "lines": 1,
+    "diagnostic": null
+  },
+  {
+    "case": "branch-overflow",
+    "sites": [
+      3
+    ],
+    "exit": 123,
+    "lines": 0,
+    "diagnostic": "ICL123I"
+  },
+  {
+    "case": "jump-overflow",
+    "sites": [
+      1
+    ],
+    "exit": 123,
+    "lines": 0,
+    "diagnostic": "ICL123I"
+  }
+]

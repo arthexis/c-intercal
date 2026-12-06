@@ -32,7 +32,9 @@ extern const char **enablers; /* AIS: so that there can be an element before the
 			         -1, just to cause a bit more confusion) */
 extern const assoc vartypes[];
 
+extern bool native_unique_array(const node *v);
 extern bool native_small_array(const node *v);
+extern bool native_unbound_index(int type,unsigned long index);
 extern bool native_plain_scalar(const node *np);
 struct native_flow_edge {
   int kind, dest, opcode;

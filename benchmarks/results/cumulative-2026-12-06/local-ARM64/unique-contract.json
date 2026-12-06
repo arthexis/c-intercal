@@ -1,0 +1,30 @@
+[
+  {
+    "case": "bad-index",
+    "admitted": true,
+    "proven_reads": 0,
+    "exit": 241,
+    "lines": 0
+  },
+  {
+    "case": "bad-rank",
+    "admitted": true,
+    "proven_reads": 0,
+    "exit": 241,
+    "lines": 0
+  },
+  {
+    "case": "unique-dynamic",
+    "admitted": true,
+    "proven_reads": 0,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "unique-mixed",
+    "admitted": true,
+    "proven_reads": 0,
+    "exit": 0,
+    "lines": 2
+  }
+]

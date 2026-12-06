@@ -1,0 +1,64 @@
+[
+  {
+    "mode": "prior",
+    "samples": [
+      {
+        "wall_ns": 131445411,
+        "max_rss_kib": 1180,
+        "cpu_seconds": 0.098876
+      },
+      {
+        "wall_ns": 110619905,
+        "max_rss_kib": 1180,
+        "cpu_seconds": 0.099174
+      },
+      {
+        "wall_ns": 181590060,
+        "max_rss_kib": 1180,
+        "cpu_seconds": 0.098976
+      },
+      {
+        "wall_ns": 141726479,
+        "max_rss_kib": 1172,
+        "cpu_seconds": 0.098206
+      },
+      {
+        "wall_ns": 119271060,
+        "max_rss_kib": 1180,
+        "cpu_seconds": 0.097895
+      }
+    ],
+    "median_cpu_seconds": 0.098876
+  },
+  {
+    "mode": "current",
+    "samples": [
+      {
+        "wall_ns": 44825079,
+        "max_rss_kib": 1184,
+        "cpu_seconds": 0.043219
+      },
+      {
+        "wall_ns": 49703778,
+        "max_rss_kib": 1184,
+        "cpu_seconds": 0.044128
+      },
+      {
+        "wall_ns": 56529873,
+        "max_rss_kib": 1184,
+        "cpu_seconds": 0.045707
+      },
+      {
+        "wall_ns": 74212925,
+        "max_rss_kib": 1180,
+        "cpu_seconds": 0.044778
+      },
+      {
+        "wall_ns": 43650297,
+        "max_rss_kib": 1184,
+        "cpu_seconds": 0.043236
+      }
+    ],
+    "median_cpu_seconds": 0.044128
+  }
+]

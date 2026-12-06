@@ -938,6 +938,14 @@ static void prvar_access(node *np, FILE *fp, int freenode, int write)
                     np->lval->opcode==ick_TAIL?"tail":"hybrid");
               break;
             }
+            if (native_unique_array(np->lval)) {
+              (void) fprintf(fp,"(/* proved snapshot-free */ ICK_UNIQUE_ARRAY_ACCESS(");
+              prvar(np->lval,fp,freenode);
+              (void) fprintf(fp,", (unsigned int)(");
+              prexpr(idx,fp,freenode);
+              (void) fprintf(fp,"), %d))",write);
+              break;
+            }
             if (write && !native_small_array(np->lval) &&
                 (idx->opcode==MESH || idx->opcode==MESH32) &&
                 idx->constant>0 && idx->constant<=262144UL/
@@ -1297,6 +1305,18 @@ void prexpr(node *np, FILE *fp, int freenode)
 	break;
 
     case SELECT:
+        if (native_arithmetic_prefix && ick_Base==2 &&
+            !variableconstants && np->rval->opcode==MESH &&
+            np->rval->constant==1 && np->lval->opcode==SELECT &&
+            native_plain_scalar(np->lval->lval) &&
+            np->lval->lval->opcode==np->lval->rval->opcode &&
+            np->lval->lval->constant==np->lval->rval->constant) {
+          (void) fprintf(fp,"(/* proved scalar nonzero */ !!(");
+          prexpr(np->lval->lval,fp,0);
+          (void) fprintf(fp,"))");
+          if (freenode) { nodefree(np->lval); nodefree(np->rval); }
+          break;
+        }
         /* A contiguous constant mask needs only a shift and AND. Keep
          * evaluation of the left operand even for a zero mask: it may
          * bind a scalar or raise an error. Never duplicate evaluation. */
@@ -2098,7 +2118,25 @@ void emit(tuple *tn, FILE *fp)
 	break;
       }
 
-        /* Start of AIS optimization */
+        /* Plain scalar transfers in an overloaded program. The closed
+       * admission proof excludes IGNORE and all binding of the target.
+       * Only literal or plain scalar RHS of known width is admitted. */
+      np=tn->u.node;
+      if (tn-tuples<native_arithmetic_prefix && native_plain_scalar(np->lval) &&
+          ((np->rval->opcode==MESH && np->rval->constant<=65535UL) ||
+           (np->lval->opcode==ick_TWOSPOT &&
+              np->rval->opcode==MESH32 && np->rval->constant<=0xffffffffUL) ||
+           (native_plain_scalar(np->rval) &&
+              (np->lval->opcode==ick_TWOSPOT || np->rval->opcode==ick_ONESPOT)))) {
+        (void) fprintf(fp,"\t/* proved plain scalar transfer */ if (!%s[%lu]) ",
+                      nameof(np->lval->opcode,forgetbits),np->lval->constant);
+        prexpr(np->lval,fp,1);
+        (void) fprintf(fp," = ");
+        prexpr(np->rval,fp,1);
+        (void) fprintf(fp,";\n");
+        break;
+      }
+      /* Start of AIS optimization */
 	np = tn->u.node;
 	if(np->lval->opcode == SUB) np = np->lval;
 	if(flowoptimize && ick_Base == 2 && !opoverused && !variableconstants &&
@@ -2258,8 +2296,10 @@ void emit(tuple *tn, FILE *fp)
            * Check actual metadata, not the last syntactic binding. */
           if (opoverused) {
             for (j=0;j<6;++j)
+              if (!native_unbound_index(ick_ONESPOT,ix[j]))
               (void) fprintf(fp," && ick_oo_onespots[%lu].get==og1spot%lu && ick_oo_onespots[%lu].set==os1spot%lu",ix[j],ix[j],ix[j],ix[j]);
             for (j=0;j<5;++j)
+              if (!native_unbound_index(ick_TWOSPOT,tx[j]))
               (void) fprintf(fp," && ick_oo_twospots[%lu].get==og2spot%lu && ick_oo_twospots[%lu].set==os2spot%lu",tx[j],tx[j],tx[j],tx[j]);
           }
           /* Checked overflow must execute the original diagnostic path. */

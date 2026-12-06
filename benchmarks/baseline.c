@@ -17,11 +17,15 @@ int main(int argc, char **argv) {
     if (!strcmp(kind, "startup")) return 0;
     if (!strcmp(kind, "arithmetic")) {
         for (unsigned i = 0; i < n; ++i) total += 3;
+    } else if (!strcmp(kind, "control")) {
+        volatile unsigned left=n; while(left) --left; total=left;
     } else if (!strcmp(kind, "arrays")) {
-        uint16_t *buf = calloc(n, sizeof *buf);
+        unsigned width=n==500000?20000:n;
+        uint16_t *buf = calloc(width, sizeof *buf);
         if (!buf) return 2;
         volatile uint16_t *a = buf;
-        for (unsigned i = 0; i < n; ++i) { a[i] = i+1; total += a[i]; }
+        for (unsigned batch=0;batch<n/width;++batch)
+            for (unsigned j=0;j<width;++j) { a[j]=j+1; total+=a[j]; }
         free(buf);
     } else if (!strcmp(kind, "stash")) {
         uint16_t a[256] = {7}, saved[256];

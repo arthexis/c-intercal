@@ -8,13 +8,13 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--stock',type=Path,required=True)
     p.add_argument('--candidate',type=Path,required=True)
-    p.add_argument('--case',choices=('arithmetic','stash','alias','sieve'),required=True)
+    p.add_argument('--case',choices=('arithmetic','stash','alias','sieve','control','arrays'),required=True)
     p.add_argument('--repeats',type=int,default=3)
     p.add_argument('--output',type=Path,required=True)
     a=p.parse_args()
     if not 1<=a.repeats<=9: p.error('repeats must be 1..9')
     count=65536 if a.case=='sieve' else 500000
-    oracle=expected(a.case,count)
+    oracle= b'0\n' if a.case=='control' else (f'{(20000*20001//2*25)&65535}\n'.encode() if a.case=='arrays' else expected(a.case,count))
     text=source('sieve',count) if a.case=='sieve' else source(a.case,20000,batches=25)
     report=dict(case=a.case,iterations=count,platform=os.uname().machine,
                 load_average=os.getloadavg(),repeats=a.repeats,results=[],
@@ -38,6 +38,11 @@ def main():
             exe=path.with_suffix('')
             compile_command(['gcc','-O2','-I'+str(tree),str(c),str(tree/'libick.a'),'-o',str(exe)],d)
             commands[name]=[str(exe),'+wimpmode']
+            if name=='native' and a.case in ('arrays','sieve'):
+                assert 'proved snapshot-free' in c.read_text()
+                alt=d/'unique-disabled'
+                compile_command(['gcc','-O2','-DICK_DISABLE_UNIQUE_ARRAY','-I'+str(tree),str(c),str(tree/'libick.a'),'-o',str(alt)],d)
+                commands['unique-disabled']=[str(alt),'+wimpmode']
         rows={k:[] for k in commands}
         for i in range(a.repeats):
             keys=list(commands); k=i%len(keys)
@@ -47,7 +52,7 @@ def main():
                 rows[name].append(s)
         for name,samples in rows.items():
             row=dict(mode=name,samples=samples,median_cpu_seconds=statistics.median(s['cpu_seconds'] for s in samples),
-                     median_wall_ns=statistics.median(s['wall_ns'] for s in samples))
+                     median_wall_ns=statistics.median(s['wall_ns'] for s in samples),median_rss_kib=statistics.median(s['max_rss_kib'] for s in samples))
             report['results'].append(row);print(name,row['median_cpu_seconds'],flush=True)
     a.output.write_text(json.dumps(report,indent=2)+'\n')
 if __name__=='__main__':main()

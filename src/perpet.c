@@ -133,6 +133,14 @@ int native_flow_prefix; /* closed user graph, even without syslib calls */
  * A saved accessor can only originate from a SLAT in this closed program. */
 static unsigned char native_bound[2][65536];
 
+/* Same closed-program proof used by native_plain_scalar. */
+bool native_unbound_index(int type,unsigned long index)
+{
+  return native_arithmetic_prefix && opoverused &&
+    (type==ick_ONESPOT || type==ick_TWOSPOT) && index<65536UL &&
+    !native_bound[type==ick_TWOSPOT][index];
+}
+
 bool native_plain_scalar(const node *np)
 {
   if (!native_arithmetic_prefix || !opoverused ||
@@ -868,6 +876,13 @@ static bool native_flow_ordinary(const tuple *t)
  * RETRIEVE can only restore shapes originating from those assignments.
  * Unknown or multidimensional shapes deliberately reject this proof. */
 static unsigned char native_small[2][65536];
+static unsigned char native_unique[2][65536];
+bool native_unique_array(const node *v)
+{
+  return native_flow_prefix && !opoverused && v &&
+    (v->opcode==ick_TAIL || v->opcode==ick_HYBRID) &&
+    v->constant<65536UL && native_unique[v->opcode==ick_HYBRID][v->constant];
+}
 static int native_has_large;
 bool native_small_array(const node *v)
 {
@@ -880,6 +895,7 @@ static void native_array_analyse(void)
   int i;
   tuple *t;
   memset(native_small,1,sizeof native_small);
+  memset(native_unique,0,sizeof native_unique);
   native_has_large=1;
   if (!native_flow_prefix || opoverused || ntails>65536 || nhybrids>65536) {
     memset(native_small,0,sizeof native_small); return;
@@ -895,6 +911,16 @@ static void native_array_analyse(void)
         !d->lval->constant ||
         d->lval->constant>=32768UL/(v->opcode==ick_TAIL?2:4))
       native_small[v->opcode==ick_HYBRID][v->constant]=0;
+  }
+  /* No snapshots can exist for an array that is never stashed.
+   * Scan the complete graph, including appended library statements. */
+  memset(native_unique,1,sizeof native_unique);
+  for (t=tuples;t->type;++t) if (t->type==STASH) {
+    node *v;
+    for (v=t->u.node;v;v=v->rval)
+      if ((v->opcode==ick_TAIL || v->opcode==ick_HYBRID) &&
+          v->constant<65536UL)
+        native_unique[v->opcode==ick_HYBRID][v->constant]=0;
   }
   native_has_large=0;
   for (i=0;i<ntails;++i) if (!native_small[0][i]) native_has_large=1;
