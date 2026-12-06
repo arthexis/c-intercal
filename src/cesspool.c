@@ -847,6 +847,7 @@ void ick_resize(va_alist) va_dcl
 
   r = va_arg(ap, unsigned int);
   if (!forget) {
+    if (array_pages==2) locality_reset(a);
     if (array_cow && a->rank) {
       array_release(type,a);
       a->dims=NULL; a->data.tail=NULL;
