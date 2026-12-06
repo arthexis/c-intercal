@@ -3174,6 +3174,15 @@ int main(int argc, char *argv[])
                     &needsyslib, bugline, buf2 /* CC command. */);
 
       if(!outtostdout) (void) fclose(ofp);
+      /* A receipt for the fixed, opt-in session recipe. No ordinary
+       * compilation output changes. The consumer must also reject
+       * diagnostics, missing output and dependency changes. */
+      if (compile_only && !outtostdout && native_flow_prefix &&
+          nocompilerbug && (!opoverused || stable_callback_ids_ready()) &&
+          getenv("ICK_EXPERIMENTAL_FRONTEND_RECEIPT") &&
+          !strcmp(getenv("ICK_EXPERIMENTAL_FRONTEND_RECEIPT"),"1"))
+        (void) fputs("ICK_FRONTEND_CACHE_V1\n",stdout);
+
 
       /* OK, now sic the C compiler on the results */
       /* Also: if -y was given, run debugger */
