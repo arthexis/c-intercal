@@ -32,7 +32,7 @@ def main():
             subprocess.run([str(tree/'ick'),'-b','-Of',*flags,'-c',path.name],cwd=d,env=env,check=True,timeout=30)
             c=path.with_suffix('.c')
             sites=c.read_text().count('/* guarded native syslib ')
-            if bool(sites)!=(name=='native' and a.case!='alias'): raise RuntimeError('incorrect eligibility')
+            if bool(sites)!=(name=='native'): raise RuntimeError('incorrect eligibility')
             report[name+'_sites']=sites
             report[name+'_sha256']=hashlib.sha256((tree/'ick').read_bytes()).hexdigest()
             exe=path.with_suffix('')
