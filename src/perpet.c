@@ -886,6 +886,23 @@ static void native_flow_analyse(void)
     if (a->type==RESUME && native_one(a)) {
       e->kind=2; continue;
     }
+    /* Recognize a small straight-line leaf. Do not copy the body or
+     * elide its actual frame; specialize only the verified return edge.
+     * Multiple entry points and other callers remain safe via the
+     * runtime top-of-stack identity check. */
+    if (a->type==GETS) {
+      for (k=j; k<n && k-j<=16 && native_flow_ordinary(tuples+k); ++k) {
+        b=tuples+k;
+        if (b->type==RESUME && native_one(b) && k>j) {
+          if (!native_edges[k].kind) {
+            native_edges[k].kind=4; native_edges[k].dest=i+1;
+          }
+          break;
+        }
+        if (b->type!=GETS && b->type!=STASH && b->type!=RETRIEVE &&
+            b->type!=READ_OUT && b->type!=WRITE_IN && b->type!=RESIZE) break;
+      }
+    }
     if (a->type!=NEXT || j+2>=n || !a->nexttarget ||
         a->nexttarget>(unsigned)n) continue;
     k=(int)a->nexttarget-1; b=tuples+k; f=a+1;

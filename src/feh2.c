@@ -2157,7 +2157,7 @@ void emit(tuple *tn, FILE *fp)
           native_edges[tn-tuples].kind) {
         const struct native_flow_edge *e=native_edges+(tn-tuples);
         int ret=(int)(tn-tuples+1);
-        (void) fprintf(fp,"\t/* guarded native flow %d */\n"
+        (void) fprintf(fp,"\t/* guarded native flow %d */\n#ifndef ICK_DISABLE_NATIVE_FLOW\n"
              "\tif (!ick_printflow && ick_nextindex>=0 && "
              "ick_nextindex<=ick_MAXNEXT-%d) {\n",e->kind,e->kind==3?2:1);
         if (e->kind==1)
@@ -2173,7 +2173,7 @@ void emit(tuple *tn, FILE *fp)
           (void) fprintf(fp,"\tif (flow_value==1) goto NF%d;\n"
                "\tif (flow_value==2) goto NF%d;\n",e->dest,ret);
         }
-        (void) fprintf(fp,"\t} ick_pushnext(%d); goto L%u;} case %d:;{;\n",
+        (void) fprintf(fp,"\t}\n#endif\n ick_pushnext(%d); goto L%u;} case %d:;{;\n",
              ret,tn->u.target,ret);
         break;
       }
@@ -2311,6 +2311,16 @@ void emit(tuple *tn, FILE *fp)
       break;
 
     case RESUME:
+      if (native_edges && tn-tuples<native_flow_prefix &&
+          native_edges[tn-tuples].kind==4) {
+        int ret=native_edges[tn-tuples].dest;
+        (void) fprintf(fp,"\t/* guarded native flow 4 */\n"
+             "#ifndef ICK_DISABLE_NATIVE_FLOW\n"
+             "\tif (!ick_printflow && ick_nextindex>0 && "
+             "ick_nextindex<=ick_MAXNEXT && ick_next[ick_nextindex-1]==%dU) {\n"
+             "\t--ick_nextindex; ick_skipto=%d; goto NF%d;\n}\n#endif\n",
+             ret,ret,ret);
+      }
       if(useickec) /* AIS */
       {
 	(void) fprintf(fp, "\t""ick_doresume(");
