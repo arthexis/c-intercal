@@ -954,7 +954,7 @@ static void prvar_access(node *np, FILE *fp, int freenode, int write)
               break;
             }
             if (array_fact && native_induction_bounds(np->lval,idx,(int)(array_fact-native_edges))) {
-              (void) fprintf(fp,"(/* proved affine induction bounds */ ICK_INDUCTION_ACCESS(%s,%s[%lu],",
+              (void) fprintf(fp,"(/* proved snapshot-free */ /* proved affine induction bounds */ ICK_INDUCTION_ACCESS(%s,%s[%lu],",
                   np->lval->opcode==ick_TAIL?"ick_TAIL":"ick_HYBRID",
                   np->lval->opcode==ick_TAIL?"ick_tails":"ick_hybrids",np->lval->constant);
               prexpr(idx,fp,freenode);
