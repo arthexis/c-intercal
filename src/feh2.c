@@ -938,7 +938,18 @@ static void prvar_access(node *np, FILE *fp, int freenode, int write)
                     np->lval->opcode==ick_TAIL?"tail":"hybrid");
               break;
             }
-            (void) fprintf(fp,native_small_array(np->lval)?"ick_aref1_small(":"ick_aref1(");
+            if (write && !native_small_array(np->lval) &&
+                (idx->opcode==MESH || idx->opcode==MESH32) &&
+                idx->constant>0 && idx->constant<=262144UL/
+                    (np->lval->opcode==ick_TAIL?2:4)) {
+              unsigned long page=(idx->constant-1)*
+                   (np->lval->opcode==ick_TAIL?2:4)/4096UL;
+              (void) fprintf(fp,"(/* proven mutation page */ ick_aref1_literal(");
+              prvar(np->lval,fp,freenode);
+              (void) fprintf(fp,", %luU, %luU))",idx->constant,page);
+              break;
+            }
+            (void) fprintf(fp,native_small_array(np->lval)?"ICK_SMALL_ARRAY_ACCESS(":"ick_aref1(");
             prvar(np->lval,fp,freenode);
             (void) fprintf(fp,", (unsigned int)(");
             prexpr(np->rval->lval,fp,freenode);

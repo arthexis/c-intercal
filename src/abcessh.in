@@ -125,7 +125,14 @@ extern void ick_array_pages_enable(void);
 extern void ick_array_auto_enable(void);
 extern void *ick_aref1(unsigned int type, ick_array *a, unsigned int v, int write);
 extern void *ick_aref1_small(unsigned int type, ick_array *a, unsigned int v, int write);
+extern void *ick_aref1_literal(unsigned int type, ick_array *a, unsigned int v, unsigned int page);
+#ifdef ICK_DISABLE_LOCALITY_PROOF
+#define ICK_SMALL_ARRAY_ACCESS ick_aref1
+#define ICK_SMALL_ARRAY_READ(type,a,idx,member) ICK_PROVEN_ARRAY_READ(type,a,idx,member)
+#else
+#define ICK_SMALL_ARRAY_ACCESS ick_aref1_small
 #define ICK_SMALL_ARRAY_READ(type,a,idx,member) (&(a).data.member[idx])
+#endif
 /* Generated code only: literal bounds proved by compiler. */
 #if defined(ICK_EXPERIMENTAL_PAGES) || defined(ICK_AUTO_ARRAY_STORAGE)
 #define ICK_PROVEN_ARRAY_READ(type,a,idx,member) ick_aref1(type,&(a),(idx)+1,0)

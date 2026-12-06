@@ -1675,7 +1675,7 @@ static void generate_code(FILE *ifp, FILE *ofp,
      if (native_has_large)
        fprintf(ofp,"#if defined(ICK_AUTO_ARRAY_STORAGE)\n    ick_array_auto_enable();\n#elif defined(ICK_EXPERIMENTAL_PAGES)\n    ick_array_pages_enable();\n#endif\n");
      else
-       fprintf(ofp,"/* all array shapes below page threshold */\n");
+       fprintf(ofp,"/* all array shapes below page threshold */\n#if defined(ICK_DISABLE_LOCALITY_PROOF) && defined(ICK_AUTO_ARRAY_STORAGE)\n    ick_array_auto_enable();\n#endif\n");
      fprintf(ofp,"#endif\n");
    }
    if (ntails&&!pickcompile)
