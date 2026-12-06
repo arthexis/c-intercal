@@ -1,0 +1,16 @@
+[
+  {
+    "case": "plain-transfers",
+    "sites": 1,
+    "exit": 0,
+    "stdout": "65535\n65535\n65535\n0\n15\n",
+    "diagnostics": []
+  },
+  {
+    "case": "bound-guard-rebind",
+    "sites": 3,
+    "exit": 0,
+    "stdout": "17\n7\n1\n15\n",
+    "diagnostics": []
+  }
+]
