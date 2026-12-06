@@ -930,14 +930,26 @@ static void prvar_access(node *np, FILE *fp, int freenode, int write)
                 array_fact->array_index==np->lval->constant &&
                 (idx->opcode==MESH || idx->opcode==MESH32) &&
                 idx->constant>0 && idx->constant<=array_fact->array_limit) {
-              (void) fprintf(fp,"(/* proven array bounds */ ICK_PROVEN_ARRAY_READ(%s,%s[%lu],%lu,%s))",
+              (void) fprintf(fp,"(/* proven array bounds */ %s(%s,%s[%lu],%lu,%s))",
+                    native_small_array(np->lval)?"ICK_SMALL_ARRAY_READ":"ICK_PROVEN_ARRAY_READ",
                     np->lval->opcode==ick_TAIL?"ick_TAIL":"ick_HYBRID",
                     np->lval->opcode==ick_TAIL?"ick_tails":"ick_hybrids",
                     np->lval->constant,idx->constant-1,
                     np->lval->opcode==ick_TAIL?"tail":"hybrid");
               break;
             }
-            (void) fprintf(fp,"ick_aref1(");
+            if (write && !native_small_array(np->lval) &&
+                (idx->opcode==MESH || idx->opcode==MESH32) &&
+                idx->constant>0 && idx->constant<=262144UL/
+                    (np->lval->opcode==ick_TAIL?2:4)) {
+              unsigned long page=(idx->constant-1)*
+                   (np->lval->opcode==ick_TAIL?2:4)/4096UL;
+              (void) fprintf(fp,"(/* proven mutation page */ ick_aref1_literal(");
+              prvar(np->lval,fp,freenode);
+              (void) fprintf(fp,", %luU, %luU))",idx->constant,page);
+              break;
+            }
+            (void) fprintf(fp,native_small_array(np->lval)?"ICK_SMALL_ARRAY_ACCESS(":"ick_aref1(");
             prvar(np->lval,fp,freenode);
             (void) fprintf(fp,", (unsigned int)(");
             prexpr(np->rval->lval,fp,freenode);

@@ -5,6 +5,7 @@ from compiler_contract import polite
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for k in ("tree","output"):p.add_argument("--"+k,type=Path,required=True)
+    p.add_argument("--case",action="append")
     a=p.parse_args();tree=a.tree.resolve();rows=[]
     def prog(lines):
         lines=lines+["DO GIVE UP"]
@@ -56,6 +57,15 @@ def main():
         True,None,None),
       ("page-invalid",prog(["DO ,1 <- #32769","DO STASH ,1",
         "DO .11 <- ,1 SUB #32770","DO READ OUT .11"]),True,None,b"ICL241I")]
+    cases += [
+      ("mixed-small-large",prog(["DO ,1 <- #256","DO ,2 <- #32769",
+        "DO ,1 SUB #2 <- #7","DO ,2 SUB #2049 <- #8","DO STASH ,1 + ,2",
+        "DO ,1 SUB #2 <- #99","DO ,2 SUB #2049 <- #9",
+        "DO RETRIEVE ,1 + ,2","DO READ OUT ,1 SUB #2 + ,2 SUB #2049"]),
+        True,b"7\n8\n",None),
+      ("dynamic-shape",prog(["DO .1 <- #32769","DO ,1 <- .1",
+        "DO ,1 SUB #2049 <- #7","DO STASH ,1","DO ,1 SUB #2049 <- #9",
+        "DO RETRIEVE ,1","DO READ OUT ,1 SUB #2049"]),True,b"7\n",None)]
     # Exercise the upstream backtracking program with actual stashed arrays.
     t=(tree/"pit/tests/permute.i").read_text().replace("DO .1 <- #0","DO ,1 <- #2\n\tDO ,1 SUB #1 <- #7\n\tDO STASH ,1\n\tDO .1 <- #0",1)
     cases.append(("backtracking",t,False,None,None))
@@ -63,6 +73,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="ick-array-codegen-") as tmp:
       d=Path(tmp);f=d/"program.i"
       for name,t,admit,expected,error in cases:
+        if a.case and name not in a.case:continue
         f.write_text(t);results=[];flags=["-b","-m"] if name=="backtracking" else ["-b","-Of"]
         for extra,flags_c in (([],[]),(["-N"],[]),(["-N"],["-DICK_DISABLE_ARRAY_COW"]),(["-N"],["-DICK_EXPERIMENTAL_PAGES"]),(["-N"],["-DICK_EXPERIMENTAL_PAGES","-DICK_DISABLE_ARRAY_COW"]),(["-N"],["-DICK_AUTO_ARRAY_STORAGE"]),(["-N"],["-DICK_AUTO_ARRAY_STORAGE","-DICK_DISABLE_ARRAY_COW"])):
           subprocess.run([str(tree/"ick"),*flags,*extra,"-c",f.name],cwd=d,env=env,check=True,capture_output=True,timeout=30)
@@ -72,6 +83,10 @@ def main():
           q=subprocess.run([str(exe),"+wimpmode"],input=b"AB",cwd=d,capture_output=True,timeout=30)
           results.append((q.returncode,q.stdout,q.stderr,"ick_array_adaptive_enable();" in s,s.count("/* proven array bounds */")))
         off,on,disabled,paged,paged_disabled,auto,auto_disabled=results
+        if name in ("mixed-small-large","dynamic-shape"):
+          assert "all array shapes below page threshold" not in s
+          assert "/* proven mutation page */" in s
+          assert ("ICK_SMALL_ARRAY_ACCESS(" in s)==(name=="mixed-small-large")
         if off[:3]!=on[:3] or off[:3]!=disabled[:3] or off[:3]!=paged[:3] or off[:3]!=paged_disabled[:3] or off[:3]!=auto[:3] or off[:3]!=auto_disabled[:3] or off[3] or on[3]!=admit or (expected is not None and (on[0] or on[1]!=expected)) or (error and error not in on[2]) or (name in ("bounds","page-proven-read") and not on[4]):
             raise RuntimeError(f"{name}: {results!r}")
         row=dict(case=name,admitted=on[3],proven_reads=on[4],exit=on[0],lines=len(on[1].splitlines()));print(row,flush=True);rows.append(row)

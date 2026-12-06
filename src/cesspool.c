@@ -798,6 +798,33 @@ void *ick_aref1(unsigned int type, ick_array *a, unsigned int v, int write)
   return type==ick_TAIL?(void*)(a->data.tail+v-1):(void*)(a->data.hybrid+v-1);
 }
 
+/* Compiler proved the page number of the literal subscript. Bounds
+ * and ownership checks remain identical to ordinary indexed access. */
+void *ick_aref1_literal(unsigned int type, ick_array *a, unsigned int v,
+                       unsigned int page_index)
+{
+  void *page;
+  if (a->rank!=1 || !v || (size_t)v>a->dims[0])
+    ick_lose(IE241,ick_lineno,(const char*)NULL);
+  if (array_pages==2) locality_mark(a,page_index);
+  page=page_access(type,a,v-1,1);
+  if (page) return page;
+  array_detach(type,a);
+  return type==ick_TAIL?(void*)(a->data.tail+v-1):(void*)(a->data.hybrid+v-1);
+}
+
+/* Compiler proved all possible shapes below page eligibility. */
+void *ick_aref1_small(unsigned int type, ick_array *a, unsigned int v, int write)
+{
+  if (a->rank!=1 || !v || (size_t)v>a->dims[0])
+    ick_lose(IE241,ick_lineno,(const char*)NULL);
+  if (write && array_cow &&
+      (array_cow!=2 || a->dims[0]>=ICK_ARRAY_MIN_BYTES/
+          (type==ick_TAIL?sizeof(ick_type16):sizeof(ick_type32))))
+    array_detach(type,a);
+  return type==ick_TAIL?(void*)(a->data.tail+v-1):(void*)(a->data.hybrid+v-1);
+}
+
 #ifdef HAVE_STDARG_H
 void ick_resize(unsigned int type, ...)
 #else
@@ -838,6 +865,7 @@ void ick_resize(va_alist) va_dcl
 
   r = va_arg(ap, unsigned int);
   if (!forget) {
+    if (array_pages==2) locality_reset(a);
     if (array_cow && a->rank) {
       array_release(type,a);
       a->dims=NULL; a->data.tail=NULL;

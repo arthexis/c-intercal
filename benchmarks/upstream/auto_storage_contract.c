@@ -56,6 +56,27 @@ int main(void){
     ick_retrieve(&a,ick_TAIL,0,0,NULL);
     assert(GET(a,1)==7 && GET(a,65537)==(i==1?7:48+i));
   }
+  /* Repeated sparse nested rounds should retain a paged root rather
+   * than convert a fresh contiguous root every time. */
+  unsigned retained=0;
+  for(unsigned round=0;round<8;round++){
+    for(unsigned i=0;i<16;i++){
+      ick_stash(ick_TAIL,0,&a,NULL);
+      *(ick_type16*)ick_aref1_literal(ick_TAIL,&a,2049,1)=100+i;
+    }
+    for(unsigned i=16;i>0;i--){
+      ick_retrieve(&a,ick_TAIL,0,0,NULL);
+      assert(GET(a,2049)==(i==1?7:98+i));
+    }
+    if(!a.data.tail)retained++;
+    assert(!ick_first && GET(a,65537)==7);
+  }
+  assert(retained>=6);
+  /* Resize invalidates locality history even for the same shape. */
+  ick_resize(ick_TAIL,&a,0,1u,(size_t)65537);
+  PUT(a,1,7);
+  ick_stash(ick_TAIL,0,&a,NULL);assert(a.data.tail);
+  ick_retrieve(&a,ick_TAIL,0,0,NULL);assert(GET(a,1)==7);
   ick_aref(ick_TAIL,&a,1u,1u);
   free(a.dims);free(a.data.tail);free(b.dims);free(b.data.tail);
   free(small.dims);free(small.data.tail);ick_stashinit();

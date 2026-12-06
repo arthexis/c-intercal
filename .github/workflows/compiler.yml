@@ -70,6 +70,7 @@ jobs:
           python3 benchmarks/upstream/array_bench.py --tree "$tree" --output "$RUNNER_TEMP/results/array-bench.json"
           python3 benchmarks/upstream/adaptive_codegen.py --tree "$tree" --output "$RUNNER_TEMP/results/adaptive-codegen.json"
           python3 benchmarks/upstream/page_bench.py --output "$RUNNER_TEMP/results/page-bench.json"
+          python3 benchmarks/upstream/locality_compare.py --tree "$tree" --output "$RUNNER_TEMP/results/locality-compare.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

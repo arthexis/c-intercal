@@ -20,9 +20,18 @@ struct locality_hint {
   const ick_array *owner;
   size_t bytes;
   uint64_t dirty;
-  unsigned score,tracking;
+  unsigned score,tracking,cooldown,nested_seen;
 };
 static struct locality_hint locality[256];
+static struct locality_hint *locality_slot(const ick_array *a)
+{
+  return locality+(((size_t)a/sizeof(void*))%256U);
+}
+static void locality_reset(const ick_array *a)
+{
+  struct locality_hint *h=locality_slot(a);
+  if (h->owner==a) memset(h,0,sizeof *h);
+}
 static struct locality_hint *locality_get(unsigned type,const ick_array *a)
 {
   struct locality_hint *h;
@@ -31,7 +40,7 @@ static struct locality_hint *locality_get(unsigned type,const ick_array *a)
       a->dims[0]>64U*ICK_PAGE_BYTES/width) return NULL;
   bytes=a->dims[0]*width;
   if (bytes<32768U) return NULL;
-  h=locality+(((size_t)a/sizeof(void*))%256U);
+  h=locality_slot(a);
   if (h->owner!=a || h->bytes!=bytes) {
     memset(h,0,sizeof *h); h->owner=a; h->bytes=bytes;
   }
@@ -43,12 +52,18 @@ static void locality_sample(struct locality_hint *h)
   uint64_t mask;
   if (!h || !h->tracking) return;
   mask=h->dirty;
-  while (mask) { mask &= mask-1; ++dirty; }
+  /* Count only until density is known to exceed the sparse limit. */
+  while (mask && dirty<=((h->bytes-1)/ICK_PAGE_BYTES+1)/4) {
+    mask &= mask-1; ++dirty;
+  }
   if (dirty && dirty<=((h->bytes-1)/ICK_PAGE_BYTES+1)/4) {
     if (h->score<8) ++h->score;
   } else {
     unsigned penalty=dirty?3:1;
     h->score=h->score>penalty?h->score-penalty:0;
+    if (dirty && h->score<2) {
+      h->cooldown=7; h->nested_seen=0;
+    }
   }
   h->tracking=0; h->dirty=0;
 }
@@ -59,15 +74,28 @@ static int locality_stash(unsigned type,unsigned index,const ick_array *a)
   h=locality_get(type,a);
   if (!h) return 0;
   locality_sample(h);
+  if (h->cooldown) { --h->cooldown; return 0; }
   h->tracking=1;
-  return (!a->data.tail && h->score>=2) ||
-         (h->score>=3 && array_nested(type,index));
+  if (!a->data.tail && h->score>=2) return 1;
+  if (h->score>=3 && array_nested(type,index)) {
+    h->nested_seen=1; return 1;
+  }
+  /* A learned nested pattern can promote the next outermost snapshot.
+   * This avoids conversion of a fresh contiguous root every round. */
+  return h->score>=6 && h->nested_seen;
+}
+/* Only STASH starts a sample. The hot write path never allocates or
+ * initializes history; resize invalidates it and RETRIEVE ends it. */
+static void locality_mark(const ick_array *a,unsigned page)
+{
+  struct locality_hint *h=locality_slot(a);
+  if (h->owner==a && h->tracking && page<64U)
+    h->dirty |= UINT64_C(1)<<page;
 }
 static void locality_write(unsigned type,const ick_array *a,size_t index)
 {
-  struct locality_hint *h=locality_get(type,a);
-  size_t width=type==ick_TAIL?sizeof(ick_type16):sizeof(ick_type32);
-  if (h && h->tracking) h->dirty |= UINT64_C(1) << (index*width/ICK_PAGE_BYTES);
+  locality_mark(a,(unsigned)(index*(type==ick_TAIL?sizeof(ick_type16):
+                                            sizeof(ick_type32))/ICK_PAGE_BYTES));
 }
 static void locality_bulk(unsigned type,const ick_array *a)
 {
