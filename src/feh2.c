@@ -1837,6 +1837,11 @@ void emit(tuple *tn, FILE *fp)
     static int pasttryagain=0; /* AIS */
     extern bool cdebug; /* AIS */
 
+    /* Direct edges enter before all code for the destination tuple.
+     * Keep the original case/label entry points for stock fallback. */
+    if (native_edges && tn-tuples<native_flow_prefix)
+      (void) fprintf(fp,"NF%d:;\n",(int)(tn-tuples));
+
     /* grind out label and source dump */
     if (yydebug || cdebug || compile_only)
 	(void) fprintf(fp, "    /* line %03d */\n", tn->ick_lineno);
@@ -2148,6 +2153,30 @@ void emit(tuple *tn, FILE *fp)
 	break;
 
     case NEXT:
+      if (native_edges && tn-tuples<native_flow_prefix &&
+          native_edges[tn-tuples].kind) {
+        const struct native_flow_edge *e=native_edges+(tn-tuples);
+        int ret=(int)(tn-tuples+1);
+        (void) fprintf(fp,"\t/* guarded native flow %d */\n"
+             "\tif (!ick_printflow && ick_nextindex>=0 && "
+             "ick_nextindex<=ick_MAXNEXT-%d) {\n",e->kind,e->kind==3?2:1);
+        if (e->kind==1)
+          (void) fprintf(fp,"\tgoto NF%d;\n",e->dest);
+        else if (e->kind==2)
+          (void) fprintf(fp,"\tgoto NF%d;\n",ret);
+        else {
+          if (e->opcode==ick_ONESPOT || e->opcode==ick_TWOSPOT)
+            (void) fprintf(fp,"\tunsigned int flow_value=%s[%lu];\n",
+                 e->opcode==ick_ONESPOT?"ick_onespots":"ick_twospots",e->value);
+          else
+            (void) fprintf(fp,"\tunsigned int flow_value=0x%lxU;\n",e->value);
+          (void) fprintf(fp,"\tif (flow_value==1) goto NF%d;\n"
+               "\tif (flow_value==2) goto NF%d;\n",e->dest,ret);
+        }
+        (void) fprintf(fp,"\t} ick_pushnext(%d); goto L%u;} case %d:;{;\n",
+             ret,tn->u.target,ret);
+        break;
+      }
       /* A whole-program eligibility pass has established that these
        * user calls cannot observe internal syslib effects. Keep the
        * original NEXT and body for resource/ignore/trace fallback. */

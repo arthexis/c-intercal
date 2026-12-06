@@ -33,6 +33,12 @@ extern const char **enablers; /* AIS: so that there can be an element before the
 extern const assoc vartypes[];
 
 extern bool native_plain_scalar(const node *np);
+struct native_flow_edge {
+  int kind, dest, opcode;
+  unsigned long value;
+};
+extern struct native_flow_edge *native_edges;
+extern int native_flow_prefix;
 extern int native_arithmetic_prefix; /* eligible user tuple count */
 extern bool useprintflow; /* AIS */
 
