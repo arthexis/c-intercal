@@ -2401,7 +2401,9 @@ void emit(tuple *tn, FILE *fp)
              "\tif (!ick_printflow && %s(ick_nextindex>=0 && "
              "ick_nextindex<=ick_MAXNEXT-32)",tn->u.target,
              array_fact && array_fact->shallow?"ICK_SHALLOW":"");
-          if (!opoverused) (void) fputs(" && ICK_SYSLIB_REGISTERS",fp);
+          if (!opoverused && getenv("ICK_EXPERIMENTAL_SHARED_GUARDS") &&
+              !strcmp(getenv("ICK_EXPERIMENTAL_SHARED_GUARDS"),"1"))
+            (void) fputs(" && ICK_SYSLIB_REGISTERS",fp);
           else {
           for (j=0;j<6;++j)
             if (native_never_ignored(ick_ONESPOT,ix[j]))

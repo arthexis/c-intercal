@@ -1118,7 +1118,9 @@ static void native_shared_guards(FILE *fp)
   atom *v;
   unsigned long ix[6],tx[5];
   unsigned int found=0,j;
-  if (!native_arithmetic_prefix || opoverused) return;
+  if (!native_arithmetic_prefix || opoverused ||
+      !getenv("ICK_EXPERIMENTAL_SHARED_GUARDS") ||
+      strcmp(getenv("ICK_EXPERIMENTAL_SHARED_GUARDS"),"1")) return;
   for (v=oblist;v<obdex;++v) {
     if (v->type==ick_ONESPOT && v->extindex>=1 && v->extindex<=6) {
       ix[v->extindex-1]=v->intindex; found|=1U<<(v->extindex-1);
@@ -1128,14 +1130,16 @@ static void native_shared_guards(FILE *fp)
     }
   }
   if (found!=2047) return;
-  fprintf(fp,"#define ICK_SYSLIB_REGISTERS (1");
-  for (j=0;j<6;++j)
+  fprintf(fp,"#define ICK_SYSLIB_REGISTERS ");
+  for (j=0;j<6;++j) {
+    if (j) fprintf(fp," && ");
     fprintf(fp,native_never_ignored(ick_ONESPOT,ix[j])?
-      " && ICK_DF_GUARD(!ick_oneforget[%lu])":" && !ick_oneforget[%lu]",ix[j]);
+      "ICK_DF_GUARD(!ick_oneforget[%lu])":"!ick_oneforget[%lu]",ix[j]);
+  }
   for (j=0;j<5;++j)
     fprintf(fp,native_never_ignored(ick_TWOSPOT,tx[j])?
       " && ICK_DF_GUARD(!ick_twoforget[%lu])":" && !ick_twoforget[%lu]",tx[j]);
-  fprintf(fp,")\n");
+  fprintf(fp,"\n");
 }
 static void native_register_declarations(FILE *fp)
 {
