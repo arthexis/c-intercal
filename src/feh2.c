@@ -1232,6 +1232,22 @@ void prexpr(node *np, FILE *fp, int freenode)
     switch (np->opcode)
     {
     case MINGLE:
+        if (native_arithmetic_prefix && ick_Base==2 && !variableconstants) {
+          node *literal = np->lval, *value = np->rval;
+          unsigned int shift=0, pattern;
+          if (literal->opcode!=MESH || literal->constant>0xffffUL) {
+            literal=np->rval; value=np->lval; shift=1;
+          }
+          if (literal->opcode==MESH && literal->constant<=0xffffUL) {
+            pattern=shift ? ick_mingle(0,(unsigned int)literal->constant)
+                          : ick_mingle((unsigned int)literal->constant,0);
+            (void) fprintf(fp,"(/* constant MINGLE */ ick_mingle_const(");
+            prexpr(value,fp,freenode);
+            (void) fprintf(fp,",0x%xU,%uU))",pattern,shift);
+            if (freenode) nodefree(literal);
+            break;
+          }
+        }
 	(void) fprintf(fp, "ick_mingle(");
 	prexpr(np->lval, fp, freenode);
 	(void) fprintf(fp, ", ");
@@ -1240,6 +1256,23 @@ void prexpr(node *np, FILE *fp, int freenode)
 	break;
 
     case SELECT:
+        /* A contiguous constant mask needs only a shift and AND. Keep
+         * evaluation of the left operand even for a zero mask: it may
+         * bind a scalar or raise an error. Never duplicate evaluation. */
+        if (native_arithmetic_prefix && ick_Base==2 && !variableconstants &&
+            (np->rval->opcode==MESH || np->rval->opcode==MESH32) &&
+            np->rval->constant<=0xffffffffUL) {
+          unsigned long mask=np->rval->constant;
+          unsigned int shift=0;
+          if (mask) while (!(mask&1UL)) { mask >>= 1; ++shift; }
+          if (!(mask & (mask+1UL))) {
+            (void) fprintf(fp,"(/* constant SELECT */ ((unsigned int)(");
+            prexpr(np->lval,fp,freenode);
+            (void) fprintf(fp," ) >> %u) & 0x%lxU)",shift,mask);
+            if (freenode) nodefree(np->rval);
+            break;
+          }
+        }
 	(void) fprintf(fp, "ick_iselect(");
 	prexpr(np->lval, fp, freenode);
 	(void) fprintf(fp, ", ");

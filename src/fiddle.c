@@ -25,12 +25,77 @@ LICENSE TERMS
 #include "sizes.h"
 #include "ick_lose.h"
 #include <stdio.h>
+#include <limits.h>
+
+/* Optional, separately compiled hardware paths. Never require BMI2 on
+ * the whole executable: the compiler and runtime may run on older CPUs. */
+#if defined(ICK_ENABLE_BMI2) && !defined(ICK_FORCE_PORTABLE) && defined(__GNUC__) && \
+    (defined(__x86_64__) || defined(__i386__)) && UINT_MAX == 0xffffffffU
+#include <immintrin.h>
+#define ICK_HAVE_BMI2_DISPATCH 1
+static __attribute__((target("bmi2"))) unsigned int
+ick_bmi2_select(unsigned int r, unsigned int s)
+{
+  return _pext_u32(r,s);
+}
+static __attribute__((target("bmi2"))) unsigned int
+ick_bmi2_mingle(unsigned int r, unsigned int s)
+{
+  return _pdep_u32(r,0xaaaaaaaaU) | _pdep_u32(s,0x55555555U);
+}
+#endif
+
+/* Parallel prefix compression (five stages for 32-bit words).
+ * Unlike the sparse path, work is independent of mask population. */
+#if UINT_MAX == 0xffffffffU && defined(ICK_ENABLE_DENSE_SELECT) && defined(__GNUC__)
+static unsigned int binary_select_dense(unsigned int r, unsigned int s)
+{
+  unsigned int mk = ~s << 1, mp, mv, t;
+  unsigned int i;
+  r &= s;
+  for (i=0;i<5;++i) {
+    mp = mk ^ (mk << 1);
+    mp ^= mp << 2;
+    mp ^= mp << 4;
+    mp ^= mp << 8;
+    mp ^= mp << 16;
+    mv = mp & s;
+    s = (s ^ mv) | (mv >> (1U << i));
+    t = r & mv;
+    r = (r ^ t) | (t >> (1U << i));
+    mk &= ~mp;
+  }
+  return r;
+}
+#endif
+
+/* Binary-only helper emitted for one constant MINGLE operand. The
+ * compiler supplies the already spread constant half. The dynamic
+ * operand must still be evaluated once and checked, even under SELECT 0. */
+unsigned int ick_mingle_const(unsigned int v, unsigned int pattern,
+                              unsigned int shift)
+{
+  if (v>0xffffU)
+    ick_lose(IE533, ick_lineno, (const char *)NULL);
+#ifdef ICK_HAVE_BMI2_DISPATCH
+  if (__builtin_cpu_supports("bmi2"))
+    return (ick_bmi2_mingle(0,v) << shift) | pattern;
+#endif
+  v = ((v & 0x0000ff00U) << 8) | (v & 0x000000ffU);
+  v = ((v & 0x00f000f0U) << 4) | (v & 0x000f000fU);
+  v = ((v & 0x0c0c0c0cU) << 2) | (v & 0x03030303U);
+  v = ((v & 0x22222222U) << 1) | (v & 0x11111111U);
+  return (v << shift) | pattern;
+}
 
 unsigned int ick_mingle(register unsigned int r, register unsigned int s)
 {
   if (ick_Base == 2) {
     if (r>0xffff || s>0xffff)
       ick_lose(IE533, ick_lineno, (const char *)NULL);
+#ifdef ICK_HAVE_BMI2_DISPATCH
+    if (__builtin_cpu_supports("bmi2")) return ick_bmi2_mingle(r,s);
+#endif
     r = ((r & 0x0000ff00) << 8) | (r & 0x000000ff);
     r = ((r & 0x00f000f0) << 4) | (r & 0x000f000f);
     r = ((r & 0x0c0c0c0c) << 2) | (r & 0x03030303);
@@ -60,6 +125,15 @@ unsigned int ick_iselect(register unsigned int r, register unsigned int s)
 {
   if (ick_Base == 2) {
     unsigned int i = 1, t = 0;
+#ifdef ICK_HAVE_BMI2_DISPATCH
+    if (__builtin_cpu_supports("bmi2")) return ick_bmi2_select(r,s);
+#endif
+    /* A low contiguous mask is already compressed (including zero). */
+    if (!(s & (s+1U))) return r & s;
+#if UINT_MAX == 0xffffffffU && defined(ICK_ENABLE_DENSE_SELECT) && defined(__GNUC__)
+    /* Experimental dense path, opt-in pending density measurements. */
+    if (__builtin_popcount(s)>=16) return binary_select_dense(r,s);
+#endif
     /* Compress the selected bits in increasing bit order. Unsigned
        arithmetic also preserves the full-width final shift. */
     while (s) {

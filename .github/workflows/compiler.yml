@@ -36,10 +36,19 @@ jobs:
           for case in arithmetic stash alias sieve; do
             python3 benchmarks/compare.py --stock "$RUNNER_TEMP/build/stock" --candidate "$RUNNER_TEMP/build/candidate" --case "$case" --output "$RUNNER_TEMP/results/$case.json"
           done
+      - name: Bitwise operator differential and density benchmarks
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          ci/bitwise.sh "$RUNNER_TEMP/build/stock" "$RUNNER_TEMP/build/candidate" "$RUNNER_TEMP/results/bitwise"
+          tree="$RUNNER_TEMP/build/candidate"
+          export ICKCSKELDIR="$tree" ICKINCLUDEDIR="$tree" ICKLIBDIR="$tree"
+          python3 benchmarks/upstream/bitwise_contract.py --ick "$tree/ick" --include "$tree" --lib "$tree" --syslib "$tree/pit/lib/syslib.i" --output "$RUNNER_TEMP/results/bitwise-contract.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: compiler-${{ matrix.os }}
           path: |
             ${{ runner.temp }}/results/*.json
+            ${{ runner.temp }}/results/bitwise/bitwise-*.csv
+            ${{ runner.temp }}/results/bitwise/bitwise-*.txt
             ${{ runner.temp }}/build/*/regress.log
