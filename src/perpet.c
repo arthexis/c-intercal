@@ -1501,13 +1501,13 @@ static void native_fusion_analyse(void)
 {
   int i,j,k,a,b,ok;
   if (!native_edges || !native_arithmetic_prefix || opoverused) return;
-  for (i=0;i+4<native_flow_prefix;++i) {
+  for (i=0;i+4<native_flow_prefix && i+4<native_arithmetic_prefix;++i) {
     tuple *t=tuples+i,*u=t+1,*v=t+2,*w=t+3;
     node *x,*y,*z;
     unsigned int label;
     if (t->type!=GETS || u->type!=GETS || v->type!=NEXT || w->type!=GETS) continue;
     label=v->u.target;
-    if (
+    if (v->optversion || native_edges[i+2].kind ||
         (label!=1000 && label!=1009 && label!=1010 &&
          label!=1030 && label!=1039 && label!=1040)) continue;
     if (!native_ext(t->u.node->lval,1) || !native_ext(u->u.node->lval,2) ||
@@ -1519,6 +1519,7 @@ static void native_fusion_analyse(void)
     ok=1;
     for (j=i;j<i+4;++j) {
       if (!native_edges[j].shallow || !native_flow_ordinary(tuples+j) ||
+          native_edges[j].dead_store ||
           (j>i && (tuples[j].label || tuples[j].nextable))) ok=0;
     }
     for (k=0;k<native_flow_prefix && ok;++k) if (native_edges[k].shallow) {
@@ -1604,7 +1605,7 @@ static void native_overflow_induction(void)
       if ((a==pre && j!=pre-1) || b==pre) ok=0;
     }
     if (!ok) continue;
-    for (j=h;j<=k+3;++j) if (!native_edges[j].induction_type) {
+    for (j=h;j<k+3;++j) if (!native_edges[j].induction_type) {
       native_edges[j].induction_type=x->opcode;
       native_edges[j].induction_index=x->constant;
       native_edges[j].induction_lo=1;
@@ -2372,7 +2373,7 @@ static void generate_code(FILE *ifp, FILE *ofp,
                "if (!v || v>limit) ick_lose(IE241,ick_lineno,(const char*)0); return v-1; }\n"
                "#define ICK_FIXED_ACCESS(type,a,v,member,write,limit) (&(a).data.member[ick_fixed_index(v,limit)])\n"
                 "#else\n#define ICK_FIXED_ACCESS(type,a,v,member,write,limit) ICK_UNIQUE_ARRAY_ACCESS(type,&(a),v,write)\n#endif\n"
-               "#if !defined(ICK_EXPERIMENTAL_FUSION) || defined(ICK_DISABLE_FUSION) || defined(ICK_DISABLE_INDUCTION) || defined(ICK_DISABLE_LOOP_BOUNDS) || defined(ICK_DISABLE_UNIQUE_ARRAY)\n"
+               "#if !defined(ICK_EXPERIMENTAL_FUSION) || defined(ICK_DISABLE_FUSION) || defined(ICK_DISABLE_NATIVE_FLOW) || defined(ICK_DISABLE_SCALAR_DATAFLOW) || defined(ICK_DISABLE_INDUCTION) || defined(ICK_DISABLE_LOOP_BOUNDS) || defined(ICK_DISABLE_UNIQUE_ARRAY)\n"
                "#define ICK_OVERFLOW_ACCESS(type,a,v,member,write,limit) ICK_FIXED_ACCESS(type,a,v,member,write,limit)\n"
                "#else\n#define ICK_OVERFLOW_ACCESS(type,a,v,member,write,limit) (&(a).data.member[(v)-1])\n#endif\n");
 	   if(opoverused)
