@@ -678,6 +678,7 @@ unsigned int ick_assign(char *dest, unsigned int type, bool forget,
   }
 
   va_end(ap);
+  array_detach(type,a);
 
   if (type == ick_TAIL)
     return (void*)&(a->data.tail[address]);
