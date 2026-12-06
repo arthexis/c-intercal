@@ -133,6 +133,14 @@ int native_flow_prefix; /* closed user graph, even without syslib calls */
  * A saved accessor can only originate from a SLAT in this closed program. */
 static unsigned char native_bound[2][65536];
 
+/* Same closed-program proof used by native_plain_scalar. */
+bool native_unbound_index(int type,unsigned long index)
+{
+  return native_arithmetic_prefix && opoverused &&
+    (type==ick_ONESPOT || type==ick_TWOSPOT) && index<65536UL &&
+    !native_bound[type==ick_TWOSPOT][index];
+}
+
 bool native_plain_scalar(const node *np)
 {
   if (!native_arithmetic_prefix || !opoverused ||
