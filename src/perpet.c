@@ -871,6 +871,30 @@ static void native_flow_analyse(void)
   if (!n) return;
   native_edges=calloc((size_t)n,sizeof *native_edges);
   if (!native_edges) ick_lose(IE345,0,(const char *)NULL);
+  /* Forward shape facts in straight-line blocks. A label, transfer,
+   * retrieve or unknown operation kills the fact. Only rank-one
+   * positive literal dimensions and immutable (non-overloaded) arrays. */
+  if (!opoverused) {
+    int type=0;
+    unsigned long index=0,limit=0;
+    for (i=0;i<n;++i) {
+      tuple *t=tuples+i;
+      node *v,*d;
+      if (t->label || t->nextable || !native_flow_ordinary(t)) type=0;
+      native_edges[i].array_type=type;
+      native_edges[i].array_index=index;
+      native_edges[i].array_limit=limit;
+      if (t->type==RESIZE) {
+        type=0; v=t->u.node->lval; d=t->u.node->rval;
+        if (v && d && !d->rval && d->lval &&
+            (d->lval->opcode==MESH || d->lval->opcode==MESH32) &&
+            d->lval->constant>0 && d->lval->constant<=65535UL) {
+          type=v->opcode; index=v->constant; limit=d->lval->constant;
+        }
+      } else if (t->type!=GETS && t->type!=STASH &&
+                 t->type!=READ_OUT && t->type!=WRITE_IN) type=0;
+    }
+  }
   for (i=0;i<n;++i) {
     tuple *t=tuples+i,*a,*b,*f;
     struct native_flow_edge *e=native_edges+i;
@@ -1609,7 +1633,9 @@ static void generate_code(FILE *ifp, FILE *ofp,
 				temp,temp,temp,temp);
 	     }
 	   }
-	   if (ntails&&!pickcompile)
+	   if (native_flow_prefix && !opoverused && (ntails || nhybrids))
+     fprintf(ofp,"#ifndef ICK_DISABLE_ARRAY_COW\n    ick_array_cow_enable();\n#endif\n");
+   if (ntails&&!pickcompile)
 	   {
 	     (void) fprintf(ofp,
 			    "    ick_tails = calloc("
