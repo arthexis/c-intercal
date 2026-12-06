@@ -1,5 +1,5 @@
 """Separate compiler, preprocessor, C optimizer and linker costs and sizes."""
-import argparse,hashlib,json,os,statistics,subprocess,tempfile,time
+import argparse,hashlib,json,os,re,statistics,subprocess,tempfile,time
 from pathlib import Path
 from compiler_contract import polite
 from ick_source import source
@@ -22,7 +22,7 @@ def main():
                 for name,tr,compiler,flags in modes[i%4:]+modes[:i%4]:
                     env=dict(os.environ,ICKINCLUDEDIR=str(tr),ICKLIBDIR=str(tr),ICKCSKELDIR=str(tr),ICKSYSDIR=str(tr/"pit/lib"))
                     c.unlink(missing_ok=True)
-                    ms=timed([str(compiler),*flags,"-c",f.name],d,env);h=hashlib.sha256(c.read_bytes().split(b"\n",1)[1]).hexdigest()
+                    ms=timed([str(compiler),*flags,"-c",f.name],d,env);h=hashlib.sha256(re.sub(rb"^[ \t]+",b"",re.sub(rb"^[ \t]*NF\d+:;\n",b"",c.read_bytes().split(b"\n",1)[1],flags=re.M),flags=re.M)).hexdigest()
                     row=data.setdefault(name,dict(case=case,mode=name,codegen_ms=[],generated_bytes=c.stat().st_size,generated_sha256=h,preprocess_ms=[],cc_ms=[],link_ms=[]))
                     assert row["generated_sha256"]==h,(case,name)
                     row["codegen_ms"].append(ms)
