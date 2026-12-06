@@ -2,6 +2,7 @@
  * GPL-2.0-or-later. Included by cesspool.c after whole-buffer helpers.
  * A descriptor's dims identifies its private page table. A page table
  * owns one ref per page. The public descriptor ABI is unchanged. */
+#include <stdint.h>
 #define ICK_PAGE_BYTES 4096U
 struct ick_page { size_t refs; union { unsigned char bytes[ICK_PAGE_BYTES]; ick_type16 tail[ICK_PAGE_BYTES/sizeof(ick_type16)]; ick_type32 hybrid[ICK_PAGE_BYTES/sizeof(ick_type32)]; } data; };
 struct ick_page_table {
@@ -59,7 +60,8 @@ static int locality_stash(unsigned type,unsigned index,const ick_array *a)
   if (!h) return 0;
   locality_sample(h);
   h->tracking=1;
-  return h->score>=3 && array_nested(type,index);
+  return (!a->data.tail && h->score>=2) ||
+         (h->score>=3 && array_nested(type,index));
 }
 static void locality_write(unsigned type,const ick_array *a,size_t index)
 {
@@ -70,7 +72,7 @@ static void locality_write(unsigned type,const ick_array *a,size_t index)
 static void locality_bulk(unsigned type,const ick_array *a)
 {
   struct locality_hint *h=locality_get(type,a);
-  if (h && h->tracking) h->dirty=UINT64_MAX;
+  if (h) { h->dirty=UINT64_MAX; h->tracking=1; }
 }
 static void locality_restore(unsigned type,const ick_array *a)
 {
@@ -146,7 +148,7 @@ static int page_snapshot(unsigned type,ick_array *a,ick_array *saved)
   struct ick_page_table *t,*copy;
   size_t i,*dims;
   if (!array_pages || !a->rank || !a->dims) return 0;
-  t=*page_find(a);
+  t=a->data.tail?NULL:*page_find(a);
   if (!t) {
     if (!page_convert(type,a)) return 0;
     t=*page_find(a);
