@@ -52,9 +52,9 @@ def main():
                 commands['induction-disabled']=[str(alt),'+wimpmode']
                 report['induction_sites']={k:c.read_text().count(k) for k in ('ICK_SHALLOW(ick_nextindex','proved binary branch','proved affine induction bounds','proved induction overflow range','proved fixed shape','proved dead scalar store')}
             if name=='native':
-                alt=d/'fusion-disabled'
-                compile_command(['gcc','-O2','-DICK_DISABLE_FUSION','-I'+str(tree),str(c),str(tree/'libick.a'),'-o',str(alt)],d)
-                commands['fusion-disabled']=[str(alt),'+wimpmode']
+                alt=d/'fusion-enabled'
+                compile_command(['gcc','-O2','-DICK_EXPERIMENTAL_FUSION','-I'+str(tree),str(c),str(tree/'libick.a'),'-o',str(alt)],d)
+                commands['fusion-enabled']=[str(alt),'+wimpmode']
                 report['fusion_sites']={k:c.read_text().count(k) for k in ('proved fused arithmetic block','proved overflow induction bounds')}
             if name=='native' and a.case in ('arrays','sieve'):
                 assert 'proved snapshot-free' in c.read_text()

@@ -2372,7 +2372,7 @@ static void generate_code(FILE *ifp, FILE *ofp,
                "if (!v || v>limit) ick_lose(IE241,ick_lineno,(const char*)0); return v-1; }\n"
                "#define ICK_FIXED_ACCESS(type,a,v,member,write,limit) (&(a).data.member[ick_fixed_index(v,limit)])\n"
                 "#else\n#define ICK_FIXED_ACCESS(type,a,v,member,write,limit) ICK_UNIQUE_ARRAY_ACCESS(type,&(a),v,write)\n#endif\n"
-               "#if defined(ICK_DISABLE_FUSION) || defined(ICK_DISABLE_INDUCTION) || defined(ICK_DISABLE_LOOP_BOUNDS) || defined(ICK_DISABLE_UNIQUE_ARRAY)\n"
+               "#if !defined(ICK_EXPERIMENTAL_FUSION) || defined(ICK_DISABLE_FUSION) || defined(ICK_DISABLE_INDUCTION) || defined(ICK_DISABLE_LOOP_BOUNDS) || defined(ICK_DISABLE_UNIQUE_ARRAY)\n"
                "#define ICK_OVERFLOW_ACCESS(type,a,v,member,write,limit) ICK_FIXED_ACCESS(type,a,v,member,write,limit)\n"
                "#else\n#define ICK_OVERFLOW_ACCESS(type,a,v,member,write,limit) (&(a).data.member[(v)-1])\n#endif\n");
 	   if(opoverused)

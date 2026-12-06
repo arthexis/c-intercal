@@ -36,7 +36,7 @@ def main():
         for name,t,oracle,sites,ranges,error in fixtures():
             if a.case and not any(name.startswith(c) for c in a.case):continue
             args=(str(tree/"ick"),base,d,t);lib=tree/"pit/lib/syslib.i"
-            off=compile_run(*args,["-b","-Of"],lib);on=compile_run(*args,["-b","-OfN"],lib)
+            off=compile_run(*args,["-b","-Of"],lib);on=compile_run(args[0],[*base,"-DICK_EXPERIMENTAL_FUSION"],d,t,["-b","-OfN"],lib)
             c=(d/"program.c").read_text()
             disabled=compile_run(args[0],[*base,"-DICK_DISABLE_FUSION"],d,t,["-b","-OfN"],lib)
             assert off[1]==on[1]==disabled[1],(name,off,on,disabled)

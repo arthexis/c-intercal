@@ -2183,7 +2183,7 @@ void emit(tuple *tn, FILE *fp)
           }
         }
         if (found==2047) {
-          fprintf(fp,"#ifndef ICK_DISABLE_FUSION\n/* proved fused arithmetic block */ {\n"
+          fprintf(fp,"#if defined(ICK_EXPERIMENTAL_FUSION) && !defined(ICK_DISABLE_FUSION)\n/* proved fused arithmetic block */ {\n"
               "unsigned long fa=(unsigned long)(");
           prexpr(tn->u.node->rval,fp,0);
           fprintf(fp,"), fb=(unsigned long)(");
