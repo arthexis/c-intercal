@@ -29,7 +29,7 @@ LICENSE TERMS
 
 /* Optional, separately compiled hardware paths. Never require BMI2 on
  * the whole executable: the compiler and runtime may run on older CPUs. */
-#if defined(ICK_ENABLE_BMI2) && defined(__GNUC__) && \
+#if defined(ICK_ENABLE_BMI2) && !defined(ICK_FORCE_PORTABLE) && defined(__GNUC__) && \
     (defined(__x86_64__) || defined(__i386__)) && UINT_MAX == 0xffffffffU
 #include <immintrin.h>
 #define ICK_HAVE_BMI2_DISPATCH 1
@@ -68,6 +68,25 @@ static unsigned int binary_select_dense(unsigned int r, unsigned int s)
   return r;
 }
 #endif
+
+/* Binary-only helper emitted for one constant MINGLE operand. The
+ * compiler supplies the already spread constant half. The dynamic
+ * operand must still be evaluated once and checked, even under SELECT 0. */
+unsigned int ick_mingle_const(unsigned int v, unsigned int pattern,
+                              unsigned int shift)
+{
+  if (v>0xffffU)
+    ick_lose(IE533, ick_lineno, (const char *)NULL);
+#ifdef ICK_HAVE_BMI2_DISPATCH
+  if (__builtin_cpu_supports("bmi2"))
+    return (ick_bmi2_mingle(0,v) << shift) | pattern;
+#endif
+  v = ((v & 0x0000ff00U) << 8) | (v & 0x000000ffU);
+  v = ((v & 0x00f000f0U) << 4) | (v & 0x000f000fU);
+  v = ((v & 0x0c0c0c0cU) << 2) | (v & 0x03030303U);
+  v = ((v & 0x22222222U) << 1) | (v & 0x11111111U);
+  return (v << shift) | pattern;
+}
 
 unsigned int ick_mingle(register unsigned int r, register unsigned int s)
 {

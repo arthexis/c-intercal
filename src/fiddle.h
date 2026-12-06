@@ -2,6 +2,7 @@
 
 /*@-exportlocal@*/ /* these are used, just in generated code */
 extern unsigned int ick_mingle(register unsigned int r, register unsigned int s);
+extern unsigned int ick_mingle_const(unsigned int v, unsigned int pattern, unsigned int shift);
 extern unsigned int ick_iselect(register unsigned int r, register unsigned int s);
 extern unsigned int ick_and16(unsigned int n), ick_or16(unsigned int n),
                     ick_xor16(unsigned int n), ick_fin16(unsigned int n);
