@@ -15,29 +15,33 @@ const char *ick_globalargv0="array-bench";
 #define GET(a,i) (*(ick_type16*)ick_aref1(ick_TAIL,&a,i,0))
 int main(int argc,char **argv) {
     ick_array a={0};uint64_t checksum=0,expected=0;
-    if(argc!=3)return 2;
-    int cow=!strcmp(argv[1],"cow");
+    if(argc!=3 && argc!=5)return 2;
+    int cow=!strcmp(argv[1],"cow"),adaptive=!strcmp(argv[1],"adaptive");
+    unsigned n=argc==5?(unsigned)strtoul(argv[3],NULL,10):65536;
+    unsigned depth=argc==5?(unsigned)strtoul(argv[4],NULL,10):64;
+    unsigned rounds=depth==1?12800:200;
+    if(!n || !depth || depth>64 || n>65536)return 2;
     int mode=!strcmp(argv[2],"read")?0:!strcmp(argv[2],"one-write")?1:!strcmp(argv[2],"all-write")?2:-1;
     if(mode<0)return 2;
-    ick_stashinit();if(cow)ick_array_cow_enable();
-    ick_resize(ick_TAIL,&a,0,1u,(size_t)65536);
-    for(unsigned i=1;i<=65536;i++)PUT(a,i,(ick_type16)i);
-    for(unsigned r=0;r<200;r++){
+    ick_stashinit();if(cow)ick_array_cow_enable();if(adaptive)ick_array_adaptive_enable();
+    ick_resize(ick_TAIL,&a,0,1u,(size_t)n);
+    for(unsigned i=1;i<=n;i++)PUT(a,i,(ick_type16)i);
+    for(unsigned r=0;r<rounds;r++){
       PUT(a,1,7);
-      for(unsigned i=0;i<64;i++){
+      for(unsigned i=0;i<depth;i++){
         ick_stash(ick_TAIL,0,&a,NULL);
         checksum+=GET(a,1);expected+=mode==2?7+i:7;
         if(mode==2)PUT(a,1,8+i);
       }
       if(mode==1)PUT(a,1,99);
-      for(unsigned i=64;i>0;i--){
+      for(unsigned i=depth;i>0;i--){
         ick_retrieve(&a,ick_TAIL,0,0,NULL);
         checksum+=GET(a,1);expected+=mode==2?6+i:7;
       }
       assert(!ick_first && GET(a,1)==7);
     }
     assert(checksum==expected);
-    free(a.dims);free(a.data.tail);
+    free(a.dims);free(a.data.tail);ick_stashinit();
     printf("%llu\n",(unsigned long long)checksum);
     return 0;
 }
