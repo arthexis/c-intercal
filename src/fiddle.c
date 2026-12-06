@@ -59,17 +59,14 @@ unsigned int ick_mingle(register unsigned int r, register unsigned int s)
 unsigned int ick_iselect(register unsigned int r, register unsigned int s)
 {
   if (ick_Base == 2) {
-    register unsigned int i = 1, t = 0;
+    unsigned int i = 1, t = 0;
+    /* Compress the selected bits in increasing bit order. Unsigned
+       arithmetic also preserves the full-width final shift. */
     while (s) {
-      if (s & i) {
-	t |= r & i;
-	s ^= i;
-	i <<= 1;
-      }
-      else {
-	s >>= 1;
-	r >>= 1;
-      }
+      unsigned int low = s & (0U-s);
+      t |= (0U-(unsigned int)((r & low)!=0)) & i;
+      s &= s-1;
+      i <<= 1;
     }
     return(t);
   }
