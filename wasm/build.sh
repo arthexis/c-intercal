@@ -29,7 +29,7 @@ for src in src/cesspool.c src/ick_lose.c src/fiddle.c \
     src/arrgghh.c src/clc-cset.c src/uncommon.c atari.c baudot.c ebcdic.c latin1.c; do
   clang-18 --target=wasm32-wasi --sysroot="$work/sysroot" -fwasm-exceptions -mllvm -wasm-enable-sjlj -O1 -fno-common \
     -Wno-implicit-function-declaration -I. -Isrc -DICK_HAVE_STDINT_H=1 \
-    -c "$src" -o "$work/$(basename "$src" .c).o"
+    -D_WASI_EMULATED_SIGNAL -c "$src" -o "$work/$(basename "$src" .c).o"
 done
 llvm-ar-18 rcs "$out/runtime/libick.a" "$work"/*.o
 for h in abcess.h src/fiddle.h src/ick_lose.h src/ick_bool.h src/ick_ec.h src/yuk.h; do
