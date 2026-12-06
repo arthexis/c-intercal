@@ -36,7 +36,7 @@ LICENSE TERMS
 #include "feh.h"
 #include "ick_lose.h"
 
-extern void yyerror(const char*);
+extern int yyerror(const char*);
 
 /* Intervene our ick_first-stage lexer. */
 extern int lexer(void);

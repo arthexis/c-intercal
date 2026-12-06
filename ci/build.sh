@@ -28,10 +28,6 @@ for mode in stock candidate; do
    ln -sf src/lexer.l lexer.l
    cp prebuilt/parser.c prebuilt/parser.h prebuilt/lexer.c prebuilt/oil-oil.c .
    cp prebuilt/oil-oil.c src/oil-oil.c
-   if [ "$mode" = candidate ]; then
-     # The archived generated parser must match the lexer ABI.
-     sed -i 's/extern int yyerror(const char\*);/extern void yyerror(const char*);/' parser.c
-   fi
    touch parser.c parser.h lexer.c oil-oil.c src/oil-oil.c
    make -j2 ick libick.a libickmt.a libickec.a libyuk.a
    test -x ick

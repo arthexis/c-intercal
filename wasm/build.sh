@@ -13,11 +13,27 @@ mkdir "$work/sysroot" "$work/data"
 tar -xf "$sysroot" -C "$work/sysroot"
 cp src/ick-wrap.c "$work/data/"
 cp pit/lib/*.*i "$work/data/"
+# Keep the conventional native build byte-for-byte unchanged. WASM requires
+# exact function signatures and single definitions; apply the two compatibility
+# adaptations only to temporary copies of the translation units it compiles.
+python3 - "$work" <<'PYCODE'
+from pathlib import Path
+import sys
+work=Path(sys.argv[1])
+for src,old,new in (
+    ("src/perpet.c","int yydebug;","extern int yydebug;"),
+    ("parser.c","extern int yyerror(const char*);","extern void yyerror(const char*);"),
+):
+    source=Path(src).read_text()
+    if source.count(old)!=1:
+        raise SystemExit("WASM ABI adapter needs review: "+src)
+    (work/Path(src).name).write_text(source.replace(old,new))
+PYCODE
 emcc -O0 -g2 -Wl,--fatal-warnings -fno-common -Wno-implicit-function-declaration -I. -Isrc \
   -DYYDEBUG -DICK_HAVE_STDINT_H=1 \
   '-DICKCSKELDIR="/ick-data"' '-DICKSYSDIR="/ick-data"' \
-  src/feh2.c src/dekludge.c src/ick_lose.c src/fiddle.c src/perpet.c \
-  src/uncommon.c parser.c lexer.c oilout*.c \
+  src/feh2.c src/dekludge.c src/ick_lose.c src/fiddle.c "$work/perpet.c" \
+  src/uncommon.c "$work/parser.c" lexer.c oilout*.c \
   -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=web,worker,node \
   -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=268435456 \
   -sSTACK_SIZE=1048576 -sEXIT_RUNTIME=1 \
