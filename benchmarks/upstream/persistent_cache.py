@@ -4,10 +4,12 @@ from pathlib import Path
 from object_cache import digest
 class ToolchainChanged(RuntimeError):pass
 def stamp(path):
-    p=Path(path)
     try:
-        a=p.lstat();b=p.stat()
-        return (str(p.resolve()),*((v.st_dev,v.st_ino,v.st_mode,v.st_size,v.st_mtime_ns,v.st_ctime_ns) for v in (a,b)))
+        # lstat records the link itself; stat records the final target.
+        # Resolution was already recorded at fingerprint time. Avoid
+        # walking every path component during each hot-path check.
+        a=os.lstat(path);b=os.stat(path)
+        return tuple((v.st_dev,v.st_ino,v.st_mode,v.st_size,v.st_mtime_ns,v.st_ctime_ns) for v in (a,b))
     except FileNotFoundError:return None
 class PersistentCache:
     def __init__(self,root,limit=16,max_bytes=64*1024*1024,extra_tools=(),extra_files=()):
@@ -71,7 +73,7 @@ class PersistentCache:
         for name in ("specs","libgcc.a"):
             v=self.call(["-print-file-name="+name]).stdout.decode().strip()
             if v!=name:add(v)
-        for p in self.extra_files:
+        for p in (*self.extra_files,Path(__file__),"/etc/ld.so.cache","/etc/ld.so.preload","/etc/ld.so.conf"):
             watch(p)
             if Path(p).is_file():add(p)
         metadata=[platform.machine(),platform.system(),self.env,digest(Path(__file__).read_bytes())]
@@ -139,10 +141,11 @@ class PersistentCache:
                 q=self.call([level,"-frandom-seed="+key,"-x","cpp-output","-c","-","-o",str(obj)],cwd,data)
                 diag+=q.stderr
                 stages["object_compile_ms"]=(time.perf_counter_ns()-start)/1e6
-                start=time.perf_counter_ns()
                 validate()
-                if reuse and not q.stderr and not q.stdout:self.publish(key,obj.read_bytes())
-                stages["object_publish_ms"]=(time.perf_counter_ns()-start)/1e6
+                if reuse and not q.stderr and not q.stdout:
+                    start=time.perf_counter_ns()
+                    self.publish(key,obj.read_bytes())
+                    stages["object_publish_ms"]=(time.perf_counter_ns()-start)/1e6
             if hit:stages["object_restore_ms"]=(time.perf_counter_ns()-start)/1e6
             start=time.perf_counter_ns()
             q=self.call([str(obj),str(library),"-o",str(out)],cwd)

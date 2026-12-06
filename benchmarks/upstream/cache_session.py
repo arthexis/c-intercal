@@ -107,7 +107,7 @@ class CompilerSession:
                       level=level,reuse=reuse,stages=stages,validate=validate)
             diagnostics+=diag
             if reuse and admitted and not front_hit and not diagnostics:
-                t=time.perf_counter_ns();validate();self.cache.publish(key,data)
+                validate();t=time.perf_counter_ns();self.cache.publish(key,data)
                 stages["frontend_publish_ms"]=ms(t)
             validate()
             result=dict(executable=exe.read_bytes(),frontend_hit=front_hit,object_hit=hit,

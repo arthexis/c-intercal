@@ -85,7 +85,12 @@ def controls(tree,d,rows):
         assert not s.compile(src)["frontend_hit"]
         assert s.compile(src)["frontend_hit"]
         st=skel.stat()
-        with skel.open("ab") as f:f.write(b"\n/* invalidation probe */\n")
+        # Change content without changing length, then restore mtime.
+        # ctime/inode identity must invalidate even with equal size/mtime.
+        old=skel.read_bytes()
+        new=old.replace(b"INTERCAL",b"intercal",1)
+        assert new!=old and len(new)==len(old)
+        skel.write_bytes(new)
         os.utime(skel,ns=(st.st_atime_ns,st.st_mtime_ns))
         try:s.compile(src)
         except ToolchainChanged:pass
