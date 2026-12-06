@@ -1,0 +1,56 @@
+[
+  {
+    "case": "rebind-stash",
+    "sites": 1,
+    "exit": 0,
+    "stdout": "10\n21\n21\n11\n21\n11\n15\n",
+    "diagnostics": []
+  },
+  {
+    "case": "chain-rebind",
+    "sites": 1,
+    "exit": 0,
+    "stdout": "12\n12\n12\n22\n22\n15\n",
+    "diagnostics": []
+  },
+  {
+    "case": "syslib-guard",
+    "sites": 2,
+    "exit": 0,
+    "stdout": "15\n7\n15\n",
+    "diagnostics": []
+  },
+  {
+    "case": "self-cycle",
+    "sites": 1,
+    "exit": 0,
+    "stdout": "9\n15\n",
+    "diagnostics": []
+  },
+  {
+    "case": "ignore",
+    "sites": 0,
+    "exit": 0,
+    "stdout": "10\n10\n21\n21\n15\n",
+    "diagnostics": []
+  },
+  {
+    "case": "reverse-expression",
+    "sites": 0,
+    "exit": 0,
+    "stdout": "2\n5\n65535\n5\n15\n",
+    "diagnostics": []
+  },
+  {
+    "case": "wide-alias",
+    "sites": 1,
+    "exit": 0,
+    "stdout": "65\n65\n15\n",
+    "diagnostics": []
+  },
+  {
+    "case": "backtracking",
+    "sites": 0,
+    "lines": 5040
+  }
+]
