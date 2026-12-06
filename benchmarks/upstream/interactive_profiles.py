@@ -19,13 +19,20 @@ def main():
             for compiler in (prior,tree/"ick"):
                 c.unlink(missing_ok=True);subprocess.run([str(compiler),"-b","-OfN","-c",f.name],cwd=d,env=env,check=True,capture_output=True,timeout=30)
                 texts.append(c.read_text())
-            def normalize(t):return re.sub(r"^[ \t]+","",re.sub(r"^[ \t]*NF\d+:;\n","",t.split("\n",1)[1],flags=re.M),flags=re.M)
+            def normalize(t):
+                # Legacy overloaded getter/setter names contain AST addresses.
+                # Preserve identity relationships while removing ASLR variation.
+                names={}
+                def rename(m):
+                    return m[1]+str(names.setdefault(m[2],len(names)))
+                t=re.sub(r"\b(ick_o[gs])([0-9a-f]+)\b",rename,t)
+                return re.sub(r"^[ \t]+","",re.sub(r"^[ \t]*NF\d+:;\n","",t.split("\n",1)[1],flags=re.M),flags=re.M)
             assert normalize(texts[0])==normalize(texts[1]),case
             labels=set(re.findall(r"^[ \t]*NF(\d+):;",texts[1],re.M))
             refs=set(re.findall(r"goto NF(\d+);",texts[1]))
             assert labels==refs,(case,labels-refs,refs-labels)
             modes=[("-O0",[]),("-Og",[]),("-O1",[]),("-O2",[]),("-O1-fusion",["-DICK_EXPERIMENTAL_FUSION"]),("-O2-fusion",["-DICK_EXPERIMENTAL_FUSION"])]
-            data={m:dict(case=case,profile=m,compile_ms=[],runtime_ms=[],previous_c_bytes=len(texts[0].encode()),generated_c_bytes=len(texts[1].encode()),removed_labels=len(re.findall(r"^[ \t]*NF\d+:;",texts[0],re.M))-len(labels)) for m,_ in modes}
+            data={m:dict(case=case,profile=m,compile_ms=[],runtime_ms=[],previous_c_bytes=len(texts[0].encode()),generated_c_bytes=len(texts[1].encode()),previous_body_bytes=len(texts[0].split("\n",1)[1].encode()),generated_body_bytes=len(texts[1].split("\n",1)[1].encode()),removed_labels=len(re.findall(r"^[ \t]*NF\d+:;",texts[0],re.M))-len(labels)) for m,_ in modes}
             for i in range(3):
                 for m,extra in modes[i:]+modes[:i]:
                     exe=d/m[1:]
