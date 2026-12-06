@@ -373,6 +373,21 @@ struct shared_array {
 };
 static struct shared_array *shared_arrays[ICK_SHARED_BUCKETS];
 static int array_cow;
+#define ICK_ARRAY_META_LIMIT 64U
+static struct shared_array *shared_cache[ICK_ARRAY_META_LIMIT];
+static unsigned shared_cached;
+static ick_array *descriptor_cache[ICK_ARRAY_META_LIMIT];
+static unsigned descriptor_cached;
+static ick_stashbox *array_box_cache[ICK_ARRAY_META_LIMIT];
+static unsigned array_box_cached;
+
+static void descriptor_release(ick_array *a)
+{
+  if (array_cow==2 && descriptor_cached<ICK_ARRAY_META_LIMIT)
+    descriptor_cache[descriptor_cached++]=a;
+  else free(a);
+}
+
 void ick_array_cow_enable(void) { array_cow=1; }
 void ick_array_adaptive_enable(void) { array_cow=2; }
 
@@ -435,7 +450,7 @@ static int array_share(const ick_array *a,unsigned int type,unsigned int index)
       /* Periodically reprobe so changed workloads can recover. */
       if (policy->score>=3 && (++policy->probes%16U)!=0) return 0;
     }
-    entry=malloc(sizeof *entry);
+    entry=array_cow==2 && shared_cached ? shared_cache[--shared_cached] : malloc(sizeof *entry);
     if (!entry) return 0;
     entry->dims=a->dims; entry->refs=2; entry->next=NULL;
     entry->type=type; entry->index=index; entry->born=array_epoch; *p=entry;
@@ -449,7 +464,12 @@ static int array_unshare(const ick_array *a)
   p=shared_find(a->dims);
   if (!*p) return 0;
   entry=*p;
-  if (--entry->refs==1) { *p=entry->next; free(entry); }
+  if (--entry->refs==1) {
+    *p=entry->next;
+    if (array_cow==2 && shared_cached<ICK_ARRAY_META_LIMIT)
+      shared_cache[shared_cached++]=entry;
+    else free(entry);
+  }
   return 1;
 }
 static void array_release(unsigned int type, ick_array *a)
@@ -840,6 +860,10 @@ void ick_stashinit(void)
 {
   while (scalar_cached)
     free(scalar_cache[--scalar_cached]);
+  while (shared_cached) free(shared_cache[--shared_cached]);
+  while (descriptor_cached) free(descriptor_cache[--descriptor_cached]);
+  while (array_box_cached) free(array_box_cache[--array_box_cached]);
+  memset(policies,0,sizeof policies); array_epoch=0;
   ick_first = NULL;
 }
 
@@ -876,6 +900,8 @@ void ick_stash(unsigned int type, unsigned int index, void *from, ick_overop* oo
   dummyoo.set = (void (*)(ick_type32, void(*)()))NULL;
   if ((type == ick_ONESPOT || type == ick_TWOSPOT) && scalar_cached)
     sp = scalar_cache[--scalar_cached];
+  else if (array_cow==2 && (type==ick_TAIL || type==ick_HYBRID) && array_box_cached)
+    sp=array_box_cache[--array_box_cached];
   else
     sp = (ick_stashbox*)malloc(sizeof(ick_stashbox));
   if (sp == NULL) ick_lose(IE222, ick_lineno, (const char *)NULL);
@@ -897,7 +923,7 @@ void ick_stash(unsigned int type, unsigned int index, void *from, ick_overop* oo
     ick_array *a = (ick_array*)from;
     int prod;
     unsigned int i;
-    ick_first->save.a = (ick_array*)malloc(sizeof(ick_array));
+    ick_first->save.a = array_cow==2 && descriptor_cached ? descriptor_cache[--descriptor_cached] : (ick_array*)malloc(sizeof(ick_array));
     if (ick_first->save.a == NULL) ick_lose(IE222, ick_lineno, (const char *)NULL);
     if (array_share(a,type,index)) { *ick_first->save.a=*a; return; }
     ick_first->save.a->rank = a->rank;
@@ -960,7 +986,7 @@ void ick_retrieve(void *to, unsigned int type, unsigned int index,
 	 expect Splint to figure out what's going on there, though, thus
 	 the annotations. */
       /*@-compdestroy@*/
-      free(sp->save.a);
+      descriptor_release(sp->save.a);
       /*@=compdestroy@*/
     }
   }
@@ -971,11 +997,14 @@ void ick_retrieve(void *to, unsigned int type, unsigned int index,
       if (type==ick_TAIL) free(sp->save.a->data.tail);
       else free(sp->save.a->data.hybrid);
     }
-    free(sp->save.a);
+    descriptor_release(sp->save.a);
   }
   if ((type == ick_ONESPOT || type == ick_TWOSPOT) &&
       scalar_cached < ICK_SCALAR_CACHE_LIMIT)
     scalar_cache[scalar_cached++] = sp;
+  else if (array_cow==2 && (type==ick_TAIL || type==ick_HYBRID) &&
+           array_box_cached<ICK_ARRAY_META_LIMIT)
+    array_box_cache[array_box_cached++]=sp;
   else
     free(sp);
 }
