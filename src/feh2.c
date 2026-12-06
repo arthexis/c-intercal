@@ -1960,7 +1960,7 @@ void emit(tuple *tn, FILE *fp)
     array_fact = native_edges && tn-tuples<native_flow_prefix ? native_edges+(tn-tuples) : NULL;
     /* Direct edges enter before all code for the destination tuple.
      * Keep the original case/label entry points for stock fallback. */
-    if (native_edges && tn-tuples<native_flow_prefix)
+    if (array_fact && array_fact->direct_entry)
       (void) fprintf(fp,"NF%d:;\n",(int)(tn-tuples));
 
     /* grind out label and source dump */
