@@ -3129,6 +3129,7 @@ int main(int argc, char *argv[])
       codecheck();	/* check for compile-time errors */
       /* AIS: And importantly, sort out line number references */
       run_optimiser();
+      prepare_callback_ids();
 
       /* decide if and where to place the compiler bug */
       bugline = randomise_bugline();
