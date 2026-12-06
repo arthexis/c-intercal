@@ -57,6 +57,15 @@ def source(case, n, extension=False, batches=1):
             increment(".12")
         loop(body)
         emit("DO READ OUT .11")
+    elif case == "bounded-index":
+        emit("DO ,1 <- #16", "DO .12 <- #1", "DO .11 <- #0")
+        def body():
+            emit("DO .12 <- #2", "DO ,1 SUB .12 <- #7", "DO .13 <- ,1 SUB .12",
+                 "DO .12 <- #3", "DO ,1 SUB .12 <- #9", "DO .14 <- ,1 SUB .12")
+            op(".11", ".13", 1009, ".11")
+            op(".11", ".14", 1009, ".11")
+        loop(body)
+        emit("DO READ OUT .11")
     elif case == "stash":
         emit("DO ,1 <- #256", "DO ,1 SUB #1 <- #7", "DO .11 <- #0")
         def body():

@@ -938,6 +938,29 @@ static void prvar_access(node *np, FILE *fp, int freenode, int write)
                     np->lval->opcode==ick_TAIL?"tail":"hybrid");
               break;
             }
+            if (write && array_fact && array_fact->snapshot_kind==2 &&
+                array_fact->snapshot_element &&
+                np->lval->opcode==array_fact->snapshot_type &&
+                np->lval->constant==array_fact->snapshot_index &&
+                (idx->opcode==MESH || idx->opcode==MESH32) &&
+                idx->constant==array_fact->snapshot_element) {
+              int small=native_small_array(np->lval);
+              unsigned long page=(idx->constant-1)*
+                (np->lval->opcode==ick_TAIL?2:4)/4096UL;
+              (void) fprintf(fp,"ICK_LOCAL_SNAPSHOT_ACCESS(ick_savedptr%d,%s(",array_fact->snapshot_site,
+                small?"ICK_SMALL_ARRAY_ACCESS":"ick_aref1_literal");
+              prvar(np->lval,fp,freenode);
+              (void) fprintf(fp,",%luU,%luU))",idx->constant,small?1UL:page);
+              break;
+            }
+            if (array_fact && native_loop_bounds(np->lval,idx,(int)(array_fact-native_edges))) {
+              (void) fprintf(fp,"(/* proved loop bounds */ ICK_LOOP_ACCESS(%s,%s[%lu],",
+                  np->lval->opcode==ick_TAIL?"ick_TAIL":"ick_HYBRID",
+                  np->lval->opcode==ick_TAIL?"ick_tails":"ick_hybrids",np->lval->constant);
+              prexpr(idx,fp,freenode);
+              (void) fprintf(fp,",%s,%d))",np->lval->opcode==ick_TAIL?"tail":"hybrid",write);
+              break;
+            }
             if (native_unique_array(np->lval)) {
               (void) fprintf(fp,"(/* proved snapshot-free */ ICK_UNIQUE_ARRAY_ACCESS(");
               prvar(np->lval,fp,freenode);
@@ -2453,6 +2476,28 @@ void emit(tuple *tn, FILE *fp)
 	break;
 
     case STASH:
+      if (array_fact && array_fact->snapshot_kind==1) {
+        const struct native_flow_edge *e=array_fact;
+        const char *storage=nameof(e->snapshot_type,varstores);
+        int slot=e->snapshot_site;
+        fprintf(fp,"#ifndef ICK_DISABLE_LOCAL_SNAPSHOT\n/* proved balanced local snapshot */\n");
+        if (e->snapshot_element) {
+          const char *member=e->snapshot_type==ick_TAIL?"tail":"hybrid";
+          if (1==1)
+            fprintf(fp,"ick_savedptr%d=NULL; if (%s[%lu].rank==1 && %s[%lu].dims[0]>=%luUL && %s[%lu].data.%s) {ick_savedptr%d=&%s[%lu].data.%s[%lu]; ick_saved%d=*ick_savedptr%d;} else\n",
+              slot,storage,e->snapshot_index,storage,e->snapshot_index,e->snapshot_element,
+              storage,e->snapshot_index,member,slot,storage,e->snapshot_index,member,e->snapshot_element-1,slot,slot);
+          else
+            fprintf(fp,"if (ick_savedptr%d) {*ick_savedptr%d=ick_saved%d;} else\n",slot,slot,slot);
+          fprintf(fp,"#endif\n");
+        } else {
+          if (1==1)
+            fprintf(fp,"ick_saved%d=%s[%lu];\n",slot,storage,e->snapshot_index);
+          else
+            fprintf(fp,"%s[%lu]=ick_saved%d;\n",storage,e->snapshot_index,slot);
+          fprintf(fp,"#else\n");
+        }
+      }
 	for (np = tn->u.node; np; np = np->rval)
 	    (void) fprintf(fp, "\t""ICKSTASH(%s, %lu, %s, %s%s);\n",
 			   nameof(np->opcode, vartypes),
@@ -2464,9 +2509,33 @@ void emit(tuple *tn, FILE *fp)
 			   /* AIS */(opoverused&&(np->opcode==ick_ONESPOT||
 						  np->opcode==ick_TWOSPOT)?
 			   nameof(np->opcode, varstoresdem):"0"));
+      if (array_fact && array_fact->snapshot_kind==1 && !array_fact->snapshot_element)
+        fprintf(fp,"#endif\n");
 	break;
 
     case RETRIEVE:
+      if (array_fact && array_fact->snapshot_kind==3) {
+        const struct native_flow_edge *e=array_fact;
+        const char *storage=nameof(e->snapshot_type,varstores);
+        int slot=e->snapshot_site;
+        fprintf(fp,"#ifndef ICK_DISABLE_LOCAL_SNAPSHOT\n/* proved balanced local snapshot */\n");
+        if (e->snapshot_element) {
+          const char *member=e->snapshot_type==ick_TAIL?"tail":"hybrid";
+          if (3==1)
+            fprintf(fp,"ick_savedptr%d=NULL; if (%s[%lu].rank==1 && %s[%lu].dims[0]>=%luUL && %s[%lu].data.%s) {ick_savedptr%d=&%s[%lu].data.%s[%lu]; ick_saved%d=*ick_savedptr%d;} else\n",
+              slot,storage,e->snapshot_index,storage,e->snapshot_index,e->snapshot_element,
+              storage,e->snapshot_index,member,slot,storage,e->snapshot_index,member,e->snapshot_element-1,slot,slot);
+          else
+            fprintf(fp,"if (ick_savedptr%d) {*ick_savedptr%d=ick_saved%d;} else\n",slot,slot,slot);
+          fprintf(fp,"#endif\n");
+        } else {
+          if (3==1)
+            fprintf(fp,"ick_saved%d=%s[%lu];\n",slot,storage,e->snapshot_index);
+          else
+            fprintf(fp,"%s[%lu]=ick_saved%d;\n",storage,e->snapshot_index,slot);
+          fprintf(fp,"#else\n");
+        }
+      }
 	for (np = tn->u.node; np; np = np->rval)
 	    (void) fprintf(fp, "\t""ICKRETRIEVE(%s, %lu, %s, %s, %s%s);\n",
 			   nameof(np->opcode, varstores), np->constant,
@@ -2479,6 +2548,8 @@ void emit(tuple *tn, FILE *fp)
 						  np->opcode==ick_TWOSPOT)?
 			   nameof(np->opcode, varstoresdem):"0"));
 
+      if (array_fact && array_fact->snapshot_kind==3 && !array_fact->snapshot_element)
+        fprintf(fp,"#endif\n");
 	break;
 
     case IGNORE:

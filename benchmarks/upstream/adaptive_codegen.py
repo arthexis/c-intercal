@@ -18,7 +18,7 @@ def main():
         compile_command(["gcc","-O2",str(ROOT/"benchmarks/measure.c"),"-o",str(d/"measure")],d)
         for name,flags,content in [("eager",["-DICK_DISABLE_ARRAY_COW"],c),("cow",[],c.replace("ick_array_adaptive_enable();","ick_array_cow_enable();")),("adaptive",[],c),("auto",["-DICK_AUTO_ARRAY_STORAGE"],c),("auto-unproved",["-DICK_AUTO_ARRAY_STORAGE","-DICK_DISABLE_LOCALITY_PROOF"],c)]:
             f=d/(name+".c");f.write_text(content)
-            compile_command(["gcc","-O2",*flags,"-I"+str(tree),str(f),str(tree/"libick.a"),"-o",str(d/name)],d)
+            compile_command(["gcc","-O2","-DICK_DISABLE_LOCAL_SNAPSHOT",*flags,"-I"+str(tree),str(f),str(tree/"libick.a"),"-o",str(d/name)],d)
             samples=[]
             for i in range(3):
                 out,s=run([str(d/name),"+wimpmode"],d,30,d/"measure");assert out==expected("stash",500000);samples.append(s)

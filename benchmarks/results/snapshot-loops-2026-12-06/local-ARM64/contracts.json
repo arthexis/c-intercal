@@ -1,0 +1,93 @@
+[
+  {
+    "case": "scalar",
+    "snapshot_sites": 2,
+    "loop_sites": 0,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "wide",
+    "snapshot_sites": 2,
+    "loop_sites": 0,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "element",
+    "snapshot_sites": 2,
+    "loop_sites": 0,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "wide-element",
+    "snapshot_sites": 2,
+    "loop_sites": 0,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "bad-index",
+    "snapshot_sites": 2,
+    "loop_sites": 0,
+    "exit": 241,
+    "lines": 0
+  },
+  {
+    "case": "nested",
+    "snapshot_sites": 0,
+    "loop_sites": 0,
+    "exit": 0,
+    "lines": 2
+  },
+  {
+    "case": "underflow",
+    "snapshot_sites": 0,
+    "loop_sites": 0,
+    "exit": 180,
+    "lines": 0
+  },
+  {
+    "case": "join",
+    "snapshot_sites": 0,
+    "loop_sites": 0,
+    "exit": 180,
+    "lines": 0
+  },
+  {
+    "case": "ignore",
+    "snapshot_sites": 0,
+    "loop_sites": 0,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "rebind",
+    "snapshot_sites": 0,
+    "loop_sites": 0,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "range-loop",
+    "snapshot_sites": 0,
+    "loop_sites": 3,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "range-zero",
+    "snapshot_sites": 0,
+    "loop_sites": 0,
+    "exit": 241,
+    "lines": 0
+  },
+  {
+    "case": "range-resize",
+    "snapshot_sites": 0,
+    "loop_sites": 0,
+    "exit": 241,
+    "lines": 0
+  }
+]

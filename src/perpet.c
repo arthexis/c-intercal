@@ -993,9 +993,140 @@ static void native_register_analyse(void)
           native_promoted[n->opcode==ick_TWOSPOT][n->constant]=0;
     }
 }
+/* Whole-graph loop invariants: fixed rank-one shape initialized before
+ * any transfer; user scalars initialized there and subsequently only
+ * assigned positive literals. Reject input, retrieve, and all aliases. */
+static unsigned long loop_shape[2][65536],loop_max[2][65536];
+static unsigned char loop_invalid[2][65536];
+static int loop_initial(const tuple *t)
+{
+  return !t->label && !t->nextable && native_flow_ordinary(t) &&
+    (t->type==GETS || t->type==RESIZE);
+}
+static int loop_start;
+bool native_loop_bounds(const node *a,const node *v,int site)
+{
+  unsigned long limit,maximum;
+  if (site<loop_start || !native_flow_prefix || opoverused || !native_unique_array(a) ||
+      a->constant>=65536UL || v->constant>=65536UL ||
+      (v->opcode!=ick_ONESPOT && v->opcode!=ick_TWOSPOT)) return false;
+  limit=loop_shape[a->opcode==ick_HYBRID][a->constant];
+  maximum=loop_max[v->opcode==ick_TWOSPOT][v->constant];
+  return maximum && limit>=maximum &&
+    !loop_invalid[v->opcode==ick_TWOSPOT][v->constant];
+}
+static void native_loop_analyse(void)
+{
+  tuple *t;
+  atom *a;
+  int initial=1;
+  loop_start=native_flow_prefix;
+  memset(loop_shape,0,sizeof loop_shape);
+  memset(loop_max,0,sizeof loop_max);
+  memset(loop_invalid,0,sizeof loop_invalid);
+  if (!native_flow_prefix || opoverused) return;
+  /* Exclude every scalar used by canonical syslib, including fallback. */
+  for (a=oblist;a<obdex;++a)
+    if ((a->type==ick_ONESPOT || a->type==ick_TWOSPOT) &&
+        a->extindex<=6 && (unsigned long)a->intindex<65536UL)
+      loop_invalid[a->type==ick_TWOSPOT][a->intindex]=1;
+  for (t=tuples;t->type;++t) {
+    node *v,*d;
+    if (initial && !loop_initial(t)) { initial=0; loop_start=(int)(t-tuples); }
+    if (t->type==RESIZE) {
+      v=t->u.node->lval; d=t->u.node->rval;
+      if (v->constant>=65536UL) continue;
+      if (initial && d && !d->rval && d->lval &&
+          (d->lval->opcode==MESH || d->lval->opcode==MESH32) &&
+          d->lval->constant>0 && d->lval->constant<=65535UL)
+        loop_shape[v->opcode==ick_HYBRID][v->constant]=d->lval->constant;
+      else loop_shape[v->opcode==ick_HYBRID][v->constant]=0;
+    } else if (t->type==GETS) {
+      unsigned long *m;
+      v=t->u.node->lval; d=t->u.node->rval;
+      if ((v->opcode!=ick_ONESPOT && v->opcode!=ick_TWOSPOT) ||
+          v->constant>=65536UL) continue;
+      m=&loop_max[v->opcode==ick_TWOSPOT][v->constant];
+      if ((d->opcode!=MESH && d->opcode!=MESH32) ||
+          !d->constant || d->constant>65535UL || (!initial && !*m))
+        loop_invalid[v->opcode==ick_TWOSPOT][v->constant]=1;
+      else if (d->constant>*m) *m=d->constant;
+    } else if (t->type==RETRIEVE || t->type==IGNORE || t->type==REMEMBER) {
+      for (v=t->u.node;v;v=v->rval)
+        if ((v->opcode==ick_ONESPOT || v->opcode==ick_TWOSPOT) &&
+            v->constant<65536UL)
+          loop_invalid[v->opcode==ick_TWOSPOT][v->constant]=1;
+    } else if (t->type==WRITE_IN) {
+      for (d=t->u.node;d;d=d->rval) {
+        v=d->lval;
+        if ((v->opcode==ick_ONESPOT || v->opcode==ick_TWOSPOT) &&
+            v->constant<65536UL)
+          loop_invalid[v->opcode==ick_TWOSPOT][v->constant]=1;
+      }
+    }
+  }
+}
+/* Single-entry balanced regions with exactly one assignment.
+ * No transfers, nested snapshots, calls, or other observations inside.
+ * All other stash/retrieve sites for this variable reject admission. */
+static void native_snapshot_analyse(void)
+{
+  int i,j,count,slots=0,n=native_flow_prefix;
+  if (!native_edges || opoverused) return;
+  for (i=0;i+2<n && slots<32;++i) {
+    tuple *a=tuples+i,*b=a+1,*c=a+2,*t;
+    node *v,*w,*lhs,*idx;
+    unsigned long element=0;
+    if (a->type!=STASH || b->type!=GETS || c->type!=RETRIEVE ||
+        !native_flow_ordinary(a) || !native_flow_ordinary(b) ||
+        !native_flow_ordinary(c) || b->label || b->nextable ||
+        c->label || c->nextable) continue;
+    v=a->u.node; w=c->u.node; lhs=b->u.node->lval;
+    if (!v || !w || v->rval || w->rval ||
+        v->opcode!=w->opcode || v->constant!=w->constant) continue;
+    if (v->opcode==ick_TAIL || v->opcode==ick_HYBRID) {
+      if (lhs->opcode!=SUB || !lhs->rval || lhs->rval->rval ||
+          lhs->lval->opcode!=v->opcode ||
+          lhs->lval->constant!=v->constant) continue;
+      idx=lhs->rval->lval;
+      if (!idx || (idx->opcode!=MESH && idx->opcode!=MESH32) ||
+          !idx->constant || idx->constant>65535UL) continue;
+      element=idx->constant;
+    } else if (v->opcode!=ick_ONESPOT && v->opcode!=ick_TWOSPOT)
+      continue;
+    else if (lhs->opcode!=v->opcode || lhs->constant!=v->constant)
+      continue;
+    count=0;
+    for (t=tuples;t->type;++t)
+      if (t->type==STASH || t->type==RETRIEVE)
+        for (w=t->u.node;w;w=w->rval)
+          if (w->opcode==v->opcode && w->constant==v->constant) ++count;
+    if (count!=2) continue;
+    for (j=0;j<3;++j) {
+      struct native_flow_edge *e=native_edges+i+j;
+      e->snapshot_kind=j+1; e->snapshot_site=i;
+      e->snapshot_type=v->opcode; e->snapshot_index=v->constant;
+      e->snapshot_element=element;
+    }
+    ++slots;
+  }
+}
 static void native_register_declarations(FILE *fp)
 {
   int type,i;
+  if (native_edges) {
+    fprintf(fp,"#ifdef ICK_DISABLE_LOCAL_SNAPSHOT\n#define ICK_LOCAL_SNAPSHOT_ACCESS(p,f) (f)\n#else\n#define ICK_LOCAL_SNAPSHOT_ACCESS(p,f) ((p)?(void*)(p):(f))\n#endif\n");
+  }
+  if (native_edges)
+    for (i=0;i<native_flow_prefix;++i) {
+      struct native_flow_edge *e=native_edges+i;
+      if (e->snapshot_kind==1) {
+        const char *t=(e->snapshot_type==ick_TAIL || e->snapshot_type==ick_ONESPOT)?"ick_type16":"ick_type32";
+        fprintf(fp,"#ifndef ICK_DISABLE_LOCAL_SNAPSHOT\n    %s ick_saved%d=0;\n",t,i);
+        if (e->snapshot_element) fprintf(fp,"    %s *ick_savedptr%d=NULL;\n",t,i);
+        fprintf(fp,"#endif\n");
+      }
+    }
   if (native_arithmetic_prefix)
     fprintf(fp,"#ifdef ICK_DISABLE_SCALAR_DATAFLOW\n#define ICK_DF_GUARD(x) (x)\n#define ICK_DF_ALIAS(c,d,f) (f)\n#else\n#define ICK_DF_GUARD(x) 1\n#define ICK_DF_ALIAS(c,d,f) ((c)?(d):(f))\n#endif\n");
   for (type=0;type<2;++type)
@@ -1139,6 +1270,8 @@ static void run_optimiser(void)
   native_register_analyse();
   native_array_analyse();
   native_flow_analyse();
+  native_snapshot_analyse();
+  native_loop_analyse();
 }
 
 
@@ -1848,6 +1981,16 @@ static void generate_code(FILE *ifp, FILE *ofp,
 		     pickcompile?"ICK_INT32":"ick_type32");
 	   break;
 	 case 'P': /* AIS: for operand overloading */
+           if (native_flow_prefix && !opoverused)
+             fprintf(ofp,"#if defined(__GNUC__) && !defined(ICK_DISABLE_INLINE_ARRAY) && !defined(ICK_DISABLE_UNIQUE_ARRAY)\n"
+               "static __inline__ void *ick_inline_unique(unsigned type,ick_array *a,unsigned v,int write) {"
+               "(void)write; if (a->rank!=1 || !v || (size_t)v>a->dims[0]) "
+               "ick_lose(IE241,ick_lineno,(const char*)0); "
+               "return type==ick_TAIL?(void*)(a->data.tail+v-1):(void*)(a->data.hybrid+v-1); }\n"
+               "#undef ICK_UNIQUE_ARRAY_ACCESS\n#define ICK_UNIQUE_ARRAY_ACCESS ick_inline_unique\n#endif\n"
+               "#if defined(ICK_DISABLE_LOOP_BOUNDS) || defined(ICK_DISABLE_UNIQUE_ARRAY)\n"
+               "#define ICK_LOOP_ACCESS(type,a,v,member,write) ICK_UNIQUE_ARRAY_ACCESS(type,&(a),v,write)\n"
+               "#else\n#define ICK_LOOP_ACCESS(type,a,v,member,write) (&(a).data.member[(v)-1])\n#endif\n");
 	   if(opoverused)
 	     emitslatproto(ofp);
 	   break;
