@@ -1526,6 +1526,90 @@ static void native_fusion_analyse(void)
     if (ok) {native_edges[i].fusion_label=label; i+=3;}
   }
 }
+/* Positive user scalar invariant: initial literal and checked self-adds. */
+static int native_positive(const node *v)
+{
+  int j,initial=0,n=native_flow_prefix;
+  if (!v || v->opcode!=ick_ONESPOT || !native_local(v->opcode,v->constant)) return 0;
+  for (j=0;j<n;++j) {
+    tuple *t=tuples+j;
+    node *r;
+    if (t->type==WRITE_IN) return 0;
+    if (t->type!=GETS || !native_same(t->u.node->lval,v)) continue;
+    r=t->u.node->rval;
+    if (native_literal(r) && r->constant) {
+      if (j<loop_start) initial=1;
+      continue;
+    }
+    if (j>=3 && native_edges[j-3].fusion_label==1000 &&
+        native_same(tuples[j-3].u.node->rval,v) &&
+        native_literal(tuples[j-2].u.node->rval)) continue;
+    return 0;
+  }
+  return initial;
+}
+static int native_overflow_bit(const node *v)
+{
+  if (!v || !v->lval || !v->rval) return 0;
+  if (v->opcode==SELECT)
+    return native_ext(v->lval,4) && native_literal(v->rval) && v->rval->constant==2;
+  return v->opcode==C_RSHIFTBY && native_literal(v->rval) &&
+    v->rval->constant==1 && v->lval->opcode==C_AND &&
+    native_ext(v->lval->lval,4) && native_literal(v->lval->rval) &&
+    v->lval->rval->constant==2;
+}
+/* A checked positive square initializes the loop. The nonoverflow edge
+ * of a positive wrap-add preserves [1,65535] before the update. */
+static void native_overflow_induction(void)
+{
+  int i,h,pre,k,j,a,b,back,ok,n=native_flow_prefix;
+  const node *x,*p,*flag;
+  if (!native_edges || opoverused || !native_arithmetic_prefix) return;
+  for (i=6;i+1<n;++i) {
+    if (!native_edges[i].binary_branch) continue;
+    back=native_edges[i].dest;
+    if (back<0 || back>=n || native_edges[back].kind!=1) continue;
+    h=native_edges[back].dest; pre=h-2; k=i-6;
+    if (h<6 || h>k || (back>=h && back<=i) ||
+        native_edges[pre].kind!=1 || native_edges[pre].dest!=h ||
+        native_edges[pre-4].fusion_label!=1030 ||
+        native_edges[k].fusion_label!=1009) continue;
+    x=tuples[k+3].u.node->lval; p=tuples[k+1].u.node->rval;
+    flag=native_branch_test(i);
+    if (!native_same(tuples[k].u.node->rval,x) || native_same(x,p) ||
+        !native_positive(p) ||
+        !native_same(tuples[pre-1].u.node->lval,x) ||
+        !native_same(tuples[pre-4].u.node->rval,p) ||
+        !native_same(tuples[pre-3].u.node->rval,p) ||
+        tuples[i-2].type!=GETS ||
+        !native_same(tuples[i-2].u.node->lval,flag) ||
+        !native_overflow_bit(tuples[i-2].u.node->rval) ||
+        !native_one_write(h,i-1,x,k+3)) continue;
+    ok=1;
+    for (j=h;j<i;++j) {
+      if (!native_edges[j].shallow ||
+          !native_balanced_successors(j,&a,&b) || a!=j+1 || b!=-1 ||
+          (tuples[j].type!=GETS &&
+           !(tuples[j].type==NEXT && tuples[j].u.target>=1000 &&
+             tuples[j].u.target<=1999))) {ok=0;break;}
+    }
+    for (j=0;j<n && ok;++j) if (native_edges[j].shallow) {
+      if (!native_balanced_successors(j,&a,&b)) {ok=0;break;}
+      if ((j<h || j>i) &&
+          ((a>=h && a<=i && !((j==pre || j==back) && a==h)) ||
+           (b>=h && b<=i))) ok=0;
+      if ((a==back || b==back) && j!=i) ok=0;
+      if ((a==pre && j!=pre-1) || b==pre) ok=0;
+    }
+    if (!ok) continue;
+    for (j=h;j<=k+3;++j) if (!native_edges[j].induction_type) {
+      native_edges[j].induction_type=x->opcode;
+      native_edges[j].induction_index=x->constant;
+      native_edges[j].induction_lo=1;
+      native_edges[j].induction_hi=65535UL;
+    }
+  }
+}
 static void run_optimiser(void)
 {
   tuple *tp;
@@ -1557,6 +1641,7 @@ static void run_optimiser(void)
   native_induction_analyse();
   native_dead_store_analyse();
   native_fusion_analyse();
+  native_overflow_induction();
 }
 
 
