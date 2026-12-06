@@ -1,0 +1,30 @@
+[
+  {
+    "case": "come-from",
+    "sites": [],
+    "exit": 0,
+    "lines": 1,
+    "diagnostic": null
+  },
+  {
+    "case": "abstain",
+    "sites": [],
+    "exit": 0,
+    "lines": 0,
+    "diagnostic": null
+  },
+  {
+    "case": "bound-condition",
+    "sites": [],
+    "exit": 0,
+    "lines": 1,
+    "diagnostic": null
+  },
+  {
+    "case": "backtracking",
+    "sites": [],
+    "exit": 0,
+    "lines": 5040,
+    "diagnostic": null
+  }
+]

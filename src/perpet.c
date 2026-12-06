@@ -133,6 +133,20 @@ int native_flow_prefix; /* closed user graph, even without syslib calls */
 /* Internal scalar indices that may have their accessor replaced.
  * A saved accessor can only originate from a SLAT in this closed program. */
 static unsigned char native_bound[2][65536];
+struct native_alias_hint {
+  unsigned long callback, target;
+};
+static struct native_alias_hint native_aliases[2][65536];
+bool native_alias_hint(const node *n,unsigned long *callback,unsigned long *target)
+{
+  struct native_alias_hint *h;
+  if (!native_arithmetic_prefix || !opoverused ||
+      (n->opcode!=ick_ONESPOT && n->opcode!=ick_TWOSPOT) ||
+      n->constant>=65536UL) return false;
+  h=&native_aliases[n->opcode==ick_TWOSPOT][n->constant];
+  if (!h->callback || !native_unbound_index(n->opcode,h->target)) return false;
+  *callback=h->callback; *target=h->target; return true;
+}
 
 /* Same closed-program proof used by native_plain_scalar. */
 bool native_unbound_index(int type,unsigned long index)
@@ -161,6 +175,10 @@ static bool native_scan_bindings(const node *np)
         (np->rval->opcode!=ick_ONESPOT && np->rval->opcode!=ick_TWOSPOT))
       return false;
     native_bound[v->opcode==ick_TWOSPOT][v->constant]=1;
+    if (v->opcode==np->rval->opcode && np->rval->constant<65536UL) {
+      struct native_alias_hint *h=&native_aliases[v->opcode==ick_TWOSPOT][v->constant];
+      h->callback=(unsigned long)np->rval; h->target=np->rval->constant;
+    }
   }
   if (np->opcode==UNKNOWNOP || np->opcode==BACKSLAT) return false;
   return native_scan_bindings(np->lval) && native_scan_bindings(np->rval);
@@ -699,6 +717,7 @@ static int native_prefix(void)
   node *slat;
   native_flow_prefix=0;
   memset(native_bound,0,sizeof native_bound);
+  memset(native_aliases,0,sizeof native_aliases);
   if (!native_arithmetic || !nocompilerbug || !dooptimize || !flowoptimize ||
       ick_Base != 2 || nosyslib || pickcompile || useickec || multithread ||
       createsused || variableconstants || coopt || yukdebug ||
@@ -928,6 +947,64 @@ static void native_array_analyse(void)
   for (i=0;i<ntails;++i) if (!native_small[0][i]) native_has_large=1;
   for (i=0;i<nhybrids;++i) if (!native_small[1][i]) native_has_large=1;
 }
+/* Promote user-only, never-stashed scalar registers. */
+static unsigned char native_promoted[2][65536], native_ignored[2][65536];
+bool native_local(int type,unsigned long index)
+{
+  return (type==ick_ONESPOT || type==ick_TWOSPOT) && index<65536UL &&
+    native_promoted[type==ick_TWOSPOT][index];
+}
+bool native_never_ignored(int type,unsigned long index)
+{
+  return native_arithmetic_prefix &&
+    (type==ick_ONESPOT || type==ick_TWOSPOT) && index<65536UL &&
+    !native_ignored[type==ick_TWOSPOT][index];
+}
+static void native_register_analyse(void)
+{
+  atom *v;
+  tuple *t;
+  unsigned int count=0;
+  memset(native_promoted,0,sizeof native_promoted);
+  memset(native_ignored,0,sizeof native_ignored);
+  if (!native_flow_prefix) return;
+  for (t=tuples;t->type;++t) if (t->type==IGNORE) {
+    node *n;
+    for (n=t->u.node;n;n=n->rval)
+      if ((n->opcode==ick_ONESPOT || n->opcode==ick_TWOSPOT) &&
+          n->constant<65536UL)
+        native_ignored[n->opcode==ick_TWOSPOT][n->constant]=1;
+  }
+  if (opoverused || nonespots>65536 || ntwospots>65536) return;
+  /* Reserve canonical library registers, including fallback paths. */
+  for (v=oblist;v<obdex && count<32; ++v)
+    if ((v->type==ick_ONESPOT || v->type==ick_TWOSPOT) &&
+        v->extindex>6 && (unsigned long)v->intindex<65536UL) {
+      native_promoted[v->type==ick_TWOSPOT][v->intindex]=1;
+      ++count;
+    }
+  for (t=tuples;t->type;++t)
+    if (t->type==STASH || t->type==RETRIEVE || t->type==IGNORE ||
+        t->type==REMEMBER) {
+      node *n;
+      for (n=t->u.node;n;n=n->rval)
+        if ((n->opcode==ick_ONESPOT || n->opcode==ick_TWOSPOT) &&
+            n->constant<65536UL)
+          native_promoted[n->opcode==ick_TWOSPOT][n->constant]=0;
+    }
+}
+static void native_register_declarations(FILE *fp)
+{
+  int type,i;
+  if (native_arithmetic_prefix)
+    fprintf(fp,"#ifdef ICK_DISABLE_SCALAR_DATAFLOW\n#define ICK_DF_GUARD(x) (x)\n#define ICK_DF_ALIAS(c,d,f) (f)\n#else\n#define ICK_DF_GUARD(x) 1\n#define ICK_DF_ALIAS(c,d,f) ((c)?(d):(f))\n#endif\n");
+  for (type=0;type<2;++type)
+    for (i=0;i<(type?ntwospots:nonespots) && i<65536;++i)
+      if (native_promoted[type][i])
+        fprintf(fp,"#ifdef ICK_DISABLE_SCALAR_DATAFLOW\n#define ick_local%d_%d %s[%d]\n#else\n    %s ick_local%d_%d=0;\n#endif\n",
+          type,i,type?"ick_twospots":"ick_onespots",i,
+          type?"ick_type32":"ick_type16",type,i);
+}
 static void native_flow_analyse(void)
 {
   int i, n=native_flow_prefix;
@@ -957,6 +1034,38 @@ static void native_flow_analyse(void)
         }
       } else if (t->type!=GETS && t->type!=STASH &&
                  t->type!=READ_OUT && t->type!=WRITE_IN) type=0;
+    }
+  }
+  /* Forward literal facts within a single-entry straight-line block.
+   * Drop facts at labels, alternate resume entries and other effects. */
+  if (native_arithmetic_prefix && !opoverused) {
+    unsigned long ix[2]={65536UL,65536UL}, value[2]={0,0};
+    int known[2]={0,0},j;
+    atom *v;
+    for (v=oblist;v<obdex;++v)
+      if (v->type==ick_ONESPOT && v->extindex>=1 && v->extindex<=2)
+        ix[v->extindex-1]=v->intindex;
+    for (i=0;i<n;++i) {
+      tuple *t=tuples+i;
+      if (t->label || t->nextable || !native_flow_ordinary(t))
+        known[0]=known[1]=0;
+      if (t->type==NEXT && (t->u.target==1000 || t->u.target==1030)) {
+        if (known[0] && known[1])
+          native_edges[i].safe_overflow=
+            (t->u.target==1000?value[0]+value[1]:value[0]*value[1])<=65535UL;
+        else if (t->u.target==1000)
+          native_edges[i].safe_overflow=(known[0] && !value[0]) ||
+                                      (known[1] && !value[1]);
+        else native_edges[i].safe_overflow=(known[0] && value[0]<=1) ||
+                                         (known[1] && value[1]<=1);
+      }
+      if (t->type==GETS && native_flow_ordinary(t)) {
+        node *a=t->u.node->lval,*b=t->u.node->rval;
+        for (j=0;j<2;++j) if (a->opcode==ick_ONESPOT && a->constant==ix[j]) {
+          known[j]=(b->opcode==MESH && b->constant<=65535UL);
+          if (known[j]) value[j]=b->constant;
+        }
+      } else known[0]=known[1]=0;
     }
   }
   for (i=0;i<n;++i) {
@@ -1027,6 +1136,7 @@ static void run_optimiser(void)
 
   /* AIS: perform flow optimizations */
   if (flowoptimize) optimizef();
+  native_register_analyse();
   native_array_analyse();
   native_flow_analyse();
 }
@@ -1541,6 +1651,7 @@ static void generate_code(FILE *ifp, FILE *ofp,
 	   break;
 
 	 case 'F':	/* set options from command line */
+       native_register_declarations(ofp);
 	   if (ick_clockface)
 	     (void) fprintf(ofp, "ick_clockface(true);\n");
 	   if (ick_clcsemantics) /* AIS */

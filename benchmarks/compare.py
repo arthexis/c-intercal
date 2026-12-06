@@ -38,6 +38,10 @@ def main():
             exe=path.with_suffix('')
             compile_command(['gcc','-O2','-I'+str(tree),str(c),str(tree/'libick.a'),'-o',str(exe)],d)
             commands[name]=[str(exe),'+wimpmode']
+            if name=='native':
+                alt=d/'dataflow-disabled'
+                compile_command(['gcc','-O2','-DICK_DISABLE_SCALAR_DATAFLOW','-I'+str(tree),str(c),str(tree/'libick.a'),'-o',str(alt)],d)
+                commands['dataflow-disabled']=[str(alt),'+wimpmode']
             if name=='native' and a.case in ('arrays','sieve'):
                 assert 'proved snapshot-free' in c.read_text()
                 alt=d/'unique-disabled'

@@ -905,11 +905,11 @@ static void prvar_access(node *np, FILE *fp, int freenode, int write)
     switch (np->opcode)
     {
     case ick_ONESPOT:
-	(void) fprintf(fp, "ick_onespots[%lu]", np->constant);
+	(void) fprintf(fp, native_local(ick_ONESPOT,np->constant)?"ick_local0_%lu":"ick_onespots[%lu]", np->constant);
 	break;
 
     case ick_TWOSPOT:
-	(void) fprintf(fp, "ick_twospots[%lu]", np->constant);
+	(void) fprintf(fp, native_local(ick_TWOSPOT,np->constant)?"ick_local1_%lu":"ick_twospots[%lu]", np->constant);
 	break;
 
     case ick_TAIL:
@@ -1495,10 +1495,19 @@ void prexpr(node *np, FILE *fp, int freenode)
 	  prvar(np, fp, freenode);
 	else /* AIS */
 	{
+          unsigned long callback,target;
+          int direct=native_alias_hint(np,&callback,&target);
+          if (direct) {
+            (void) fprintf(fp,"(/* guarded direct alias */ ICK_DF_ALIAS(");
+            ooprvar(np,fp,0);
+            (void) fprintf(fp,".get==ick_og%lx,%s[%lu],",callback,
+                np->opcode==ick_ONESPOT?"ick_onespots":"ick_twospots",target);
+          }
 	  ooprvar(np, fp, freenode);
 	  fprintf(fp, ".get(");
 	  prvar(np, fp, freenode);
 	  fprintf(fp,")");
+          if (direct) (void) fprintf(fp,"))");
 	}
 	break;
 
@@ -2248,7 +2257,10 @@ void emit(tuple *tn, FILE *fp)
         else if (e->kind==2)
           (void) fprintf(fp,"\tgoto NF%d;\n",ret);
         else {
-          if (e->opcode==ick_ONESPOT || e->opcode==ick_TWOSPOT)
+          if (native_local(e->opcode,e->value))
+            (void) fprintf(fp,"\tunsigned int flow_value=ick_local%d_%lu;\n",
+                 e->opcode==ick_TWOSPOT,e->value);
+          else if (e->opcode==ick_ONESPOT || e->opcode==ick_TWOSPOT)
             (void) fprintf(fp,"\tunsigned int flow_value=%s[%lu];\n",
                  e->opcode==ick_ONESPOT?"ick_onespots":"ick_twospots",e->value);
           else
@@ -2289,9 +2301,13 @@ void emit(tuple *tn, FILE *fp)
              "\tif (!ick_printflow && ick_nextindex>=0 && "
              "ick_nextindex<=ick_MAXNEXT-32",tn->u.target);
           for (j=0;j<6;++j)
-            (void) fprintf(fp," && !ick_oneforget[%lu]",ix[j]);
+            if (native_never_ignored(ick_ONESPOT,ix[j]))
+              (void) fprintf(fp," && ICK_DF_GUARD(!ick_oneforget[%lu])",ix[j]);
+            else (void) fprintf(fp," && !ick_oneforget[%lu]",ix[j]);
           for (j=0;j<5;++j)
-            (void) fprintf(fp," && !ick_twoforget[%lu]",tx[j]);
+            if (native_never_ignored(ick_TWOSPOT,tx[j]))
+              (void) fprintf(fp," && ICK_DF_GUARD(!ick_twoforget[%lu])",tx[j]);
+            else (void) fprintf(fp," && !ick_twoforget[%lu]",tx[j]);
           /* A binding may have been changed or restored at runtime.
            * Check actual metadata, not the last syntactic binding. */
           if (opoverused) {
@@ -2303,9 +2319,13 @@ void emit(tuple *tn, FILE *fp)
               (void) fprintf(fp," && ick_oo_twospots[%lu].get==og2spot%lu && ick_oo_twospots[%lu].set==os2spot%lu",tx[j],tx[j],tx[j],tx[j]);
           }
           /* Checked overflow must execute the original diagnostic path. */
-          if (tn->u.target==1000 || tn->u.target==1030)
-            (void) fprintf(fp," && ((unsigned long)ick_onespots[%lu]%cick_onespots[%lu])<=65535UL",
+          if (tn->u.target==1000 || tn->u.target==1030) {
+            int proved=native_edges && native_edges[tn-tuples].safe_overflow;
+            if (proved) (void) fprintf(fp," && /* proved checked arithmetic range */ ICK_DF_GUARD(");
+            else (void) fprintf(fp," && (");
+            (void) fprintf(fp,"((unsigned long)ick_onespots[%lu]%cick_onespots[%lu])<=65535UL)",
                  ix[0],tn->u.target==1000?'+':'*',ix[1]);
+          }
           (void) fputs(") {\n",fp);
           switch(tn->u.target) {
           case 1000:
