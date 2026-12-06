@@ -672,7 +672,21 @@ static int native_prefix(void)
       case NEXT:
         if (tp->u.target >= 5000 && tp->u.target <= 5699) return 0;
         if (tp->u.target >= 1000 && tp->u.target <= 1999) {
-          if (tp->u.target != 1009 && tp->u.target != 1010) return 0;
+          switch (tp->u.target) {
+            case 1000:
+            case 1009:
+            case 1010:
+            case 1020:
+            case 1030:
+            case 1039:
+            case 1040:
+            case 1509:
+            case 1510:
+            case 1549:
+            case 1550:
+              break;
+            default: return 0;
+          }
           ++calls;
         }
         break;
