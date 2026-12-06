@@ -81,6 +81,15 @@ jobs:
           python3 benchmarks/upstream/compact_contract.py --tree "$tree" --output "$RUNNER_TEMP/results/compact-contract.json"
           python3 benchmarks/upstream/compact_bench.py --tree "$tree" --output "$RUNNER_TEMP/results/compact-bench.json"
           ICK_EXPERIMENTAL_COMPACT_SYSLIB=1 python3 benchmarks/upstream/extended_audit.py --stock "$RUNNER_TEMP/build/stock" --tree "$tree" --sanitized "$RUNNER_TEMP/sanitized" --output "$RUNNER_TEMP/results/compact-sanitizer-audit.json"
+      - name: Shared guard equivalence and interactive latency distributions
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          tree="$RUNNER_TEMP/build/candidate"
+          sh ci/audit_previous.sh "$tree" c10e87d2a4fea8edd6ef88581a693a69cdcdbd5b ick-shared-before
+          python3 benchmarks/upstream/shared_guard_contract.py --tree "$tree" --previous "$tree/ick-shared-before" --fixtures --output "$RUNNER_TEMP/results/shared-guard-equivalence.json"
+          ICK_EXPERIMENTAL_SHARED_GUARDS=1 python3 benchmarks/upstream/compact_contract.py --tree "$tree" --output "$RUNNER_TEMP/results/shared-guard-contract.json"
+          ICK_EXPERIMENTAL_SHARED_GUARDS=1 ICK_EXPERIMENTAL_COMPACT_SYSLIB=1 python3 benchmarks/upstream/extended_audit.py --stock "$RUNNER_TEMP/build/stock" --tree "$tree" --sanitized "$RUNNER_TEMP/sanitized" --output "$RUNNER_TEMP/results/shared-guard-sanitizer.json"
+          python3 benchmarks/upstream/interactive_latency.py --tree "$tree" --output "$RUNNER_TEMP/results/interactive-latency.json"
       - name: Verified performance measurements
         if: always() && steps.build.outcome == 'success'
         run: |

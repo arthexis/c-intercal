@@ -2401,6 +2401,10 @@ void emit(tuple *tn, FILE *fp)
              "\tif (!ick_printflow && %s(ick_nextindex>=0 && "
              "ick_nextindex<=ick_MAXNEXT-32)",tn->u.target,
              array_fact && array_fact->shallow?"ICK_SHALLOW":"");
+          if (!opoverused && getenv("ICK_EXPERIMENTAL_SHARED_GUARDS") &&
+              !strcmp(getenv("ICK_EXPERIMENTAL_SHARED_GUARDS"),"1"))
+            (void) fputs(" && ICK_SYSLIB_REGISTERS",fp);
+          else {
           for (j=0;j<6;++j)
             if (native_never_ignored(ick_ONESPOT,ix[j]))
               (void) fprintf(fp," && ICK_DF_GUARD(!ick_oneforget[%lu])",ix[j]);
@@ -2409,6 +2413,7 @@ void emit(tuple *tn, FILE *fp)
             if (native_never_ignored(ick_TWOSPOT,tx[j]))
               (void) fprintf(fp," && ICK_DF_GUARD(!ick_twoforget[%lu])",tx[j]);
             else (void) fprintf(fp," && !ick_twoforget[%lu]",tx[j]);
+          }
           /* A binding may have been changed or restored at runtime.
            * Check actual metadata, not the last syntactic binding. */
           if (opoverused) {

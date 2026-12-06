@@ -1111,6 +1111,36 @@ static void native_snapshot_analyse(void)
     ++slots;
   }
 }
+/* These predicates are textual macros, not cached state: each call
+ * re-evaluates the original guards at the original sequence point. */
+static void native_shared_guards(FILE *fp)
+{
+  atom *v;
+  unsigned long ix[6],tx[5];
+  unsigned int found=0,j;
+  if (!native_arithmetic_prefix || opoverused ||
+      !getenv("ICK_EXPERIMENTAL_SHARED_GUARDS") ||
+      strcmp(getenv("ICK_EXPERIMENTAL_SHARED_GUARDS"),"1")) return;
+  for (v=oblist;v<obdex;++v) {
+    if (v->type==ick_ONESPOT && v->extindex>=1 && v->extindex<=6) {
+      ix[v->extindex-1]=v->intindex; found|=1U<<(v->extindex-1);
+    }
+    if (v->type==ick_TWOSPOT && v->extindex>=1 && v->extindex<=5) {
+      tx[v->extindex-1]=v->intindex; found|=1U<<(v->extindex+5);
+    }
+  }
+  if (found!=2047) return;
+  fprintf(fp,"#define ICK_SYSLIB_REGISTERS ");
+  for (j=0;j<6;++j) {
+    if (j) fprintf(fp," && ");
+    fprintf(fp,native_never_ignored(ick_ONESPOT,ix[j])?
+      "ICK_DF_GUARD(!ick_oneforget[%lu])":"!ick_oneforget[%lu]",ix[j]);
+  }
+  for (j=0;j<5;++j)
+    fprintf(fp,native_never_ignored(ick_TWOSPOT,tx[j])?
+      " && ICK_DF_GUARD(!ick_twoforget[%lu])":" && !ick_twoforget[%lu]",tx[j]);
+  fprintf(fp,"\n");
+}
 static void native_register_declarations(FILE *fp)
 {
   int type,i;
@@ -1131,6 +1161,7 @@ static void native_register_declarations(FILE *fp)
     }
   if (native_arithmetic_prefix)
     fprintf(fp,"#ifdef ICK_DISABLE_SCALAR_DATAFLOW\n#define ICK_DF_GUARD(x) (x)\n#define ICK_DF_ALIAS(c,d,f) (f)\n#else\n#define ICK_DF_GUARD(x) 1\n#define ICK_DF_ALIAS(c,d,f) ((c)?(d):(f))\n#endif\n");
+  native_shared_guards(fp);
   for (type=0;type<2;++type)
     for (i=0;i<(type?ntwospots:nonespots) && i<65536;++i)
       if (native_promoted[type][i])
@@ -1632,7 +1663,7 @@ static unsigned char *compact_syslib_live;
 static void compact_syslib_analyse(void)
 {
   const char *opt=getenv("ICK_EXPERIMENTAL_COMPACT_SYSLIB");
-  int n=0,i,j,changed=1;
+  int n=0,i,j,head=0,tail=0,*queue;
   unsigned char *live;
   free(compact_syslib_live); compact_syslib_live=NULL;
   if (!opt || strcmp(opt,"1") || !native_arithmetic_prefix ||
@@ -1655,21 +1686,25 @@ static void compact_syslib_analyse(void)
         (!t->u.target || t->u.target>(unsigned)n)) return;
   }
   live=calloc((size_t)n,1);
-  if (!live) return;
-  memset(live,1,(size_t)native_flow_prefix);
-  while (changed) {
-    changed=0;
-    for (i=0;i<n;++i) if (live[i]) {
-      tuple *t=tuples+i;
-      if (t->type==NEXT) j=(int)t->nexttarget-1;
-      else if (t->type==ABSTAIN || t->type==REINSTATE) j=(int)t->u.target-1;
-      else j=-1;
-      if (j>=0 && j<n && !live[j]) {live[j]=1;changed=1;}
-      if (i+1<n && !live[i+1] &&
-          !((t->type==RESUME || t->type==GIVE_UP) &&
-            native_flow_ordinary(t))) {live[i+1]=1;changed=1;}
-    }
+  queue=malloc((size_t)n*sizeof *queue);
+  if (!live || !queue) { free(live); free(queue); return; }
+  /* Same closure as the former repeated full scan. Each tuple enters
+   * the bounded worklist once, irrespective of backedges or recursion. */
+  for (i=0;i<native_flow_prefix;++i) {
+    live[i]=1; queue[tail++]=i;
   }
+  while (head<tail) {
+    tuple *t;
+    i=queue[head++]; t=tuples+i;
+    if (t->type==NEXT) j=(int)t->nexttarget-1;
+    else if (t->type==ABSTAIN || t->type==REINSTATE) j=(int)t->u.target-1;
+    else j=-1;
+    if (j>=0 && j<n && !live[j]) {live[j]=1;queue[tail++]=j;}
+    if (i+1<n && !live[i+1] &&
+        !((t->type==RESUME || t->type==GIVE_UP) &&
+          native_flow_ordinary(t))) {live[i+1]=1;queue[tail++]=i+1;}
+  }
+  free(queue);
   compact_syslib_live=live;
 }
 static void run_optimiser(void)
