@@ -905,11 +905,11 @@ static void prvar_access(node *np, FILE *fp, int freenode, int write)
     switch (np->opcode)
     {
     case ick_ONESPOT:
-	(void) fprintf(fp, "ick_onespots[%lu]", np->constant);
+	(void) fprintf(fp, native_local(ick_ONESPOT,np->constant)?"ick_local0_%lu":"ick_onespots[%lu]", np->constant);
 	break;
 
     case ick_TWOSPOT:
-	(void) fprintf(fp, "ick_twospots[%lu]", np->constant);
+	(void) fprintf(fp, native_local(ick_TWOSPOT,np->constant)?"ick_local1_%lu":"ick_twospots[%lu]", np->constant);
 	break;
 
     case ick_TAIL:
@@ -2248,7 +2248,10 @@ void emit(tuple *tn, FILE *fp)
         else if (e->kind==2)
           (void) fprintf(fp,"\tgoto NF%d;\n",ret);
         else {
-          if (e->opcode==ick_ONESPOT || e->opcode==ick_TWOSPOT)
+          if (native_local(e->opcode,e->value))
+            (void) fprintf(fp,"\tunsigned int flow_value=ick_local%d_%lu;\n",
+                 e->opcode==ick_TWOSPOT,e->value);
+          else if (e->opcode==ick_ONESPOT || e->opcode==ick_TWOSPOT)
             (void) fprintf(fp,"\tunsigned int flow_value=%s[%lu];\n",
                  e->opcode==ick_ONESPOT?"ick_onespots":"ick_twospots",e->value);
           else

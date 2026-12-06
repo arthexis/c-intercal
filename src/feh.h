@@ -34,6 +34,8 @@ extern const assoc vartypes[];
 
 extern bool native_unique_array(const node *v);
 extern bool native_small_array(const node *v);
+extern bool native_local(int type,unsigned long index);
+extern bool native_never_ignored(int type,unsigned long index);
 extern bool native_unbound_index(int type,unsigned long index);
 extern bool native_plain_scalar(const node *np);
 struct native_flow_edge {
