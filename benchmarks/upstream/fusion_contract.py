@@ -46,6 +46,39 @@ def fixtures(tree):
     yield "trace-excluded",source("arithmetic",20),b"60\n",0,None,["-b","-Of","-w"],"-lick"
     yield "backtracking",(tree/"pit/tests/permute.i").read_text(),None,0,None,["-b","-m"],"-lickmt"
 
+def relational_model():
+    """Independent mathematical check of the sieve's overflow-controlled loop.
+    This is not a compiler admission proof: it validates the candidate
+    invariant for every permitted prime-factor candidate, including composites.
+    """
+    from math import isqrt
+    rows=[]
+    for n in (256,1024,65536):
+        steps=0
+        for p in range(2,isqrt(n-1)+1):
+            m=p*p; observed=[]
+            while True:
+                assert p*p<=m<n and m%p==0
+                observed.append(m)
+                total=m+p
+                r=total&65535
+                flag=1+int(total>65535)
+                done=(flag==2) if n==65536 else bool(r&(65536-n))
+                assert done==(total>=n)
+                steps+=1
+                if done:
+                    # Preserve wrapped .3/.12 and carry flag on exit.
+                    last=observed[-1]
+                    assert last+p>=n and last<n
+                    assert r==(last+p)%65536
+                    assert flag==(2 if last+p>=65536 else 1)
+                    break
+                assert 0<r<n and r>m
+                m=r
+            assert observed==list(range(p*p,n,p))
+        rows.append(dict(bound=n,iterations=steps))
+    return rows
+
 def run_contracts(tree,output):
     tree=tree.resolve()
     os.environ.update(ICKINCLUDEDIR=str(tree),ICKLIBDIR=str(tree),ICKCSKELDIR=str(tree))
@@ -77,6 +110,7 @@ def run_contracts(tree,output):
             row=dict(case=name,fusion_sites=sites,exit=results[0][0],lines=len(results[0][1].splitlines()))
             rows.append(row);print(row,flush=True)
     output.write_text(json.dumps(rows,indent=2)+"\n")
+    output.with_name("fusion-relational-model.json").write_text(json.dumps(relational_model(),indent=2)+"\n")
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
