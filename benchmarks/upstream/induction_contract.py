@@ -17,6 +17,10 @@ def fixtures():
     yield "short-array",t.replace(",1 <- #16",",1 <- #15"),None,0,True,b"ICL241I"
     yield "zero-count",t.replace(".20 <- #16",".20 <- #0"),None,0,True,b"ICL241I"
     yield "overflow-index",t.replace(",1 <- #16",",1 <- #65535").replace(".12 <- #1",".12 <- #65535"),None,0,True,b"ICL000I"
+    yield "alternate-entry",t.replace("DO .20 <- #16","DO (20002) NEXT\nDO .20 <- #16",1),None,0,True,b"ICL241I"
+    lines=t.splitlines()
+    lines=[line.split(".30 <-")[0]+".30 <- #3" if ".30 <-" in line else line for line in lines]
+    yield "nonbinary-resume","\n".join(lines)+"\n",None,0,False,None
     yield "deep-stack",deep_program(80),None,0,False,b"ICL123I"
     yield "dead-store",p(["DO .11 <- #99","DO .11 <- #7","DO READ OUT .11"]),b"7\n",0,False,None
     yield "live-store",p(["DO .11 <- #99","DO .11 <- .11","DO READ OUT .11"]),b"99\n",0,False,None
@@ -34,6 +38,9 @@ def main():
             c=(d/"program.c").read_text()
             disabled=compile_run(args[0],[*base,"-DICK_DISABLE_INDUCTION"],d,t,["-b","-OfN"],lib)
             assert off[1]==on[1]==disabled[1],(name,off,on,disabled)
+            if name in ("unit-stride","stride-two","overflow-index","short-array"):
+                legacy=compile_run(args[0],[*base,"-DICK_DISABLE_NATIVE_FLOW"],d,t,["-b","-OfN"],lib)
+                assert off[1]==legacy[1],(name,off,legacy)
             if oracle is not None:assert on[1]==(0,oracle,[]),(name,on)
             if error:assert any(x.startswith(error) for x in on[1][2]),(name,on)
             assert c.count("proved affine induction bounds")==ranges,(name,ranges)
