@@ -1,0 +1,47 @@
+{
+  "workload": "500k stash/mutate/retrieve, 256 tails",
+  "results": [
+    {
+      "mode": "eager",
+      "samples": [
+        {
+          "wall_ns": 179729438,
+          "max_rss_kib": 1164,
+          "cpu_seconds": 0.179212
+        },
+        {
+          "wall_ns": 187173612,
+          "max_rss_kib": 1156,
+          "cpu_seconds": 0.178914
+        },
+        {
+          "wall_ns": 212440790,
+          "max_rss_kib": 1164,
+          "cpu_seconds": 0.180911
+        }
+      ],
+      "median_cpu_seconds": 0.179212
+    },
+    {
+      "mode": "cow",
+      "samples": [
+        {
+          "wall_ns": 247871687,
+          "max_rss_kib": 1164,
+          "cpu_seconds": 0.223811
+        },
+        {
+          "wall_ns": 237383151,
+          "max_rss_kib": 1100,
+          "cpu_seconds": 0.225829
+        },
+        {
+          "wall_ns": 225713260,
+          "max_rss_kib": 1160,
+          "cpu_seconds": 0.219411
+        }
+      ],
+      "median_cpu_seconds": 0.223811
+    }
+  ]
+}

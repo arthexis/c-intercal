@@ -35,6 +35,8 @@ extern const assoc vartypes[];
 extern bool native_plain_scalar(const node *np);
 struct native_flow_edge {
   int kind, dest, opcode;
+  int array_type;
+  unsigned long array_index, array_limit;
   unsigned long value;
 };
 extern struct native_flow_edge *native_edges;
