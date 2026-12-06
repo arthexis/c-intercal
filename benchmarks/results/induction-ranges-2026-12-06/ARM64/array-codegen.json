@@ -1,0 +1,142 @@
+[
+  {
+    "case": "snapshot",
+    "admitted": true,
+    "proven_reads": 1,
+    "exit": 0,
+    "lines": 3
+  },
+  {
+    "case": "wide",
+    "admitted": true,
+    "proven_reads": 0,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "bounds",
+    "admitted": true,
+    "proven_reads": 1,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "bad-index",
+    "admitted": true,
+    "proven_reads": 0,
+    "exit": 241,
+    "lines": 0
+  },
+  {
+    "case": "bad-rank",
+    "admitted": true,
+    "proven_reads": 0,
+    "exit": 241,
+    "lines": 0
+  },
+  {
+    "case": "ignore",
+    "admitted": false,
+    "proven_reads": 0,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "overload",
+    "admitted": false,
+    "proven_reads": 0,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "input",
+    "admitted": true,
+    "proven_reads": 0,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "page-proven-read",
+    "admitted": true,
+    "proven_reads": 2,
+    "exit": 0,
+    "lines": 3
+  },
+  {
+    "case": "page-boundary",
+    "admitted": true,
+    "proven_reads": 0,
+    "exit": 0,
+    "lines": 3
+  },
+  {
+    "case": "page-wide",
+    "admitted": true,
+    "proven_reads": 0,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "page-resize",
+    "admitted": true,
+    "proven_reads": 0,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "page-input",
+    "admitted": true,
+    "proven_reads": 0,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "page-output",
+    "admitted": true,
+    "proven_reads": 0,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "page-invalid",
+    "admitted": true,
+    "proven_reads": 0,
+    "exit": 241,
+    "lines": 0
+  },
+  {
+    "case": "mixed-small-large",
+    "admitted": true,
+    "proven_reads": 0,
+    "exit": 0,
+    "lines": 2
+  },
+  {
+    "case": "dynamic-shape",
+    "admitted": true,
+    "proven_reads": 0,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "unique-dynamic",
+    "admitted": true,
+    "proven_reads": 0,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "unique-mixed",
+    "admitted": true,
+    "proven_reads": 0,
+    "exit": 0,
+    "lines": 2
+  },
+  {
+    "case": "backtracking",
+    "admitted": false,
+    "proven_reads": 0,
+    "exit": 0,
+    "lines": 5040
+  }
+]

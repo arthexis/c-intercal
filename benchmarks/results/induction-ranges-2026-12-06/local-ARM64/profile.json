@@ -1,0 +1,30 @@
+{
+  "architecture": "aarch64",
+  "revision": "e2c9a63101693cb0bf254e35ebb49e412e1725ef",
+  "results": [
+    {
+      "case": "sieve",
+      "iterations": 65536,
+      "profile": "Flat profile:\n\nEach sample counts as 0.01 seconds.\n no time accumulated\n\n  %   cumulative   self              self     total           \n time   seconds   seconds    calls  Ts/call  Ts/call  name    \n  0.00      0.00     0.00     6542     0.00     0.00  ick_pout\n  0.00      0.00     0.00        1     0.00     0.00  ick_array_adaptive_enable\n  0.00      0.00     0.00        1     0.00     0.00  ick_resize\n  0.00      0.00     0.00        1     0.00     0.00  ick_stashinit\n\f\n\t\t\tCall graph\n\n\ngranularity: each sample hit covers 4 byte(s) no time propagated\n\nindex % time    self  children    called     name\n                0.00    0.00    6542/6542        main [82]\n[1]      0.0    0.00    0.00    6542         ick_pout [1]\n-----------------------------------------------\n                0.00    0.00       1/1           main [82]\n[2]      0.0    0.00    0.00       1         ick_array_adaptive_enable [2]\n-----------------------------------------------\n                0.00    0.00       1/1           main [82]\n[3]      0.0    0.00    0.00       1         ick_resize [3]\n-----------------------------------------------\n                0.00    0.00       1/1           main [82]\n[4]      0.0    0.00    0.00       1         ick_stashinit [4]\n-----------------------------------------------\n\f\nIndex by function name\n\n   [2] ick_array_adaptive_enable [3] ick_resize\n   [1] ick_pout                [4] ick_stashinit\n",
+      "sites": {
+        "guarded native syslib": 6,
+        "guarded native flow": 20,
+        "proved plain scalar transfer": 0,
+        "proved scalar nonzero": 0,
+        "proved snapshot-free": 3
+      }
+    },
+    {
+      "case": "arrays",
+      "iterations": 5000000,
+      "profile": "Flat profile:\n\nEach sample counts as 0.01 seconds.\n  %   cumulative   self              self     total           \n time   seconds   seconds    calls  Ts/call  Ts/call  name    \n100.00      0.10     0.10                             main\n  0.00      0.10     0.00        1     0.00     0.00  ick_array_adaptive_enable\n  0.00      0.10     0.00        1     0.00     0.00  ick_pout\n  0.00      0.10     0.00        1     0.00     0.00  ick_resize\n  0.00      0.10     0.00        1     0.00     0.00  ick_stashinit\n\f\n\t\t\tCall graph\n\n\ngranularity: each sample hit covers 4 byte(s) for 10.00% of 0.10 seconds\n\nindex % time    self  children    called     name\n                                                 <spontaneous>\n[1]    100.0    0.10    0.00                 main [1]\n                0.00    0.00       1/1           ick_array_adaptive_enable [2]\n                0.00    0.00       1/1           ick_stashinit [5]\n                0.00    0.00       1/1           ick_pout [3]\n                0.00    0.00       1/1           ick_resize [4]\n-----------------------------------------------\n                0.00    0.00       1/1           main [1]\n[2]      0.0    0.00    0.00       1         ick_array_adaptive_enable [2]\n-----------------------------------------------\n                0.00    0.00       1/1           main [1]\n[3]      0.0    0.00    0.00       1         ick_pout [3]\n-----------------------------------------------\n                0.00    0.00       1/1           main [1]\n[4]      0.0    0.00    0.00       1         ick_resize [4]\n-----------------------------------------------\n                0.00    0.00       1/1           main [1]\n[5]      0.0    0.00    0.00       1         ick_stashinit [5]\n-----------------------------------------------\n\f\nIndex by function name\n\n   [2] ick_array_adaptive_enable [4] ick_resize            [1] main\n   [3] ick_pout                [5] ick_stashinit\n",
+      "sites": {
+        "guarded native syslib": 4,
+        "guarded native flow": 8,
+        "proved plain scalar transfer": 0,
+        "proved scalar nonzero": 0,
+        "proved snapshot-free": 2
+      }
+    }
+  ]
+}

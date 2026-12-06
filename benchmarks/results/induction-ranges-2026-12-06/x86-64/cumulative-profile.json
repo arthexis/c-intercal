@@ -1,0 +1,78 @@
+{
+  "architecture": "x86_64",
+  "revision": "75248f2bd317c75d493ada2e76e87dff49f00999",
+  "results": [
+    {
+      "case": "arithmetic",
+      "iterations": 5000000,
+      "profile": "Flat profile:\n\nEach sample counts as 0.01 seconds.\n  %   cumulative   self              self     total           \n time   seconds   seconds    calls  Ts/call  Ts/call  name    \n100.00      0.01     0.01                             main\n  0.00      0.01     0.00        1     0.00     0.00  ick_pout\n  0.00      0.01     0.00        1     0.00     0.00  ick_stashinit\n\f\n\t\t\tCall graph\n\n\ngranularity: each sample hit covers 4 byte(s) for 100.00% of 0.01 seconds\n\nindex % time    self  children    called     name\n                                                 <spontaneous>\n[1]    100.0    0.01    0.00                 main [1]\n                0.00    0.00       1/1           ick_stashinit [3]\n                0.00    0.00       1/1           ick_pout [2]\n-----------------------------------------------\n                0.00    0.00       1/1           main [1]\n[2]      0.0    0.00    0.00       1         ick_pout [2]\n-----------------------------------------------\n                0.00    0.00       1/1           main [1]\n[3]      0.0    0.00    0.00       1         ick_stashinit [3]\n-----------------------------------------------\n\f\nIndex by function name\n\n   [2] ick_pout                [3] ick_stashinit           [1] main\n",
+      "sites": {
+        "guarded native syslib": 3,
+        "guarded native flow": 8,
+        "proved plain scalar transfer": 0,
+        "proved scalar nonzero": 0,
+        "proved snapshot-free": 0
+      }
+    },
+    {
+      "case": "control",
+      "iterations": 5000000,
+      "profile": "Flat profile:\n\nEach sample counts as 0.01 seconds.\n no time accumulated\n\n  %   cumulative   self              self     total           \n time   seconds   seconds    calls  Ts/call  Ts/call  name    \n  0.00      0.00     0.00        1     0.00     0.00  ick_pout\n  0.00      0.00     0.00        1     0.00     0.00  ick_stashinit\n\f\n\t\t\tCall graph\n\n\ngranularity: each sample hit covers 4 byte(s) no time propagated\n\nindex % time    self  children    called     name\n                0.00    0.00       1/1           main [81]\n[1]      0.0    0.00    0.00       1         ick_pout [1]\n-----------------------------------------------\n                0.00    0.00       1/1           main [81]\n[2]      0.0    0.00    0.00       1         ick_stashinit [2]\n-----------------------------------------------\n\f\nIndex by function name\n\n   [1] ick_pout                [2] ick_stashinit\n",
+      "sites": {
+        "guarded native syslib": 2,
+        "guarded native flow": 8,
+        "proved plain scalar transfer": 0,
+        "proved scalar nonzero": 0,
+        "proved snapshot-free": 0
+      }
+    },
+    {
+      "case": "alias",
+      "iterations": 5000000,
+      "profile": "Flat profile:\n\nEach sample counts as 0.01 seconds.\n  %   cumulative   self              self     total           \n time   seconds   seconds    calls  ns/call  ns/call  name    \n 33.33      0.02     0.02 15000252     1.33     1.33  ick_assign\n 33.33      0.04     0.02  5000000     4.00     5.33  ick_os55b064268fa0\n 33.33      0.06     0.02                             main\n  0.00      0.06     0.00  5000250     0.00     0.00  ick_mingle_const\n  0.00      0.06     0.00  5000250     0.00     0.00  ick_xor32\n  0.00      0.06     0.00        1     0.00     0.00  ick_pout\n  0.00      0.06     0.00        1     0.00     0.00  ick_stashinit\n  0.00      0.06     0.00        1     0.00     0.00  os1spot2\n\f\n\t\t\tCall graph\n\n\ngranularity: each sample hit covers 4 byte(s) for 16.67% of 0.06 seconds\n\nindex % time    self  children    called     name\n                                                 <spontaneous>\n[1]    100.0    0.02    0.04                 main [1]\n                0.02    0.01 5000000/5000000     ick_os55b064268fa0 [2]\n                0.01    0.00 10000252/15000252     ick_assign [3]\n                0.00    0.00 5000250/5000250     ick_mingle_const [4]\n                0.00    0.00 5000250/5000250     ick_xor32 [5]\n                0.00    0.00       1/1           ick_stashinit [7]\n                0.00    0.00       1/1           ick_pout [6]\n                0.00    0.00       1/1           os1spot2 [8]\n-----------------------------------------------\n                0.02    0.01 5000000/5000000     main [1]\n[2]     44.4    0.02    0.01 5000000         ick_os55b064268fa0 [2]\n                0.01    0.00 5000000/15000252     ick_assign [3]\n-----------------------------------------------\n                0.01    0.00 5000000/15000252     ick_os55b064268fa0 [2]\n                0.01    0.00 10000252/15000252     main [1]\n[3]     33.3    0.02    0.00 15000252         ick_assign [3]\n-----------------------------------------------\n                0.00    0.00 5000250/5000250     main [1]\n[4]      0.0    0.00    0.00 5000250         ick_mingle_const [4]\n-----------------------------------------------\n                0.00    0.00 5000250/5000250     main [1]\n[5]      0.0    0.00    0.00 5000250         ick_xor32 [5]\n-----------------------------------------------\n                0.00    0.00       1/1           main [1]\n[6]      0.0    0.00    0.00       1         ick_pout [6]\n-----------------------------------------------\n                0.00    0.00       1/1           main [1]\n[7]      0.0    0.00    0.00       1         ick_stashinit [7]\n-----------------------------------------------\n                0.00    0.00       1/1           main [1]\n[8]      0.0    0.00    0.00       1         os1spot2 [8]\n-----------------------------------------------\n\f\nIndex by function name\n\n   [3] ick_assign              [6] ick_pout                [1] main\n   [4] ick_mingle_const        [7] ick_stashinit           [8] os1spot2\n   [2] ick_os55b064268fa0      [5] ick_xor32\n",
+      "sites": {
+        "guarded native syslib": 3,
+        "guarded native flow": 8,
+        "proved plain scalar transfer": 10,
+        "proved scalar nonzero": 11,
+        "proved snapshot-free": 0
+      }
+    },
+    {
+      "case": "arrays",
+      "iterations": 5000000,
+      "profile": "Flat profile:\n\nEach sample counts as 0.01 seconds.\n  %   cumulative   self              self     total           \n time   seconds   seconds    calls  Ts/call  Ts/call  name    \n100.00      0.01     0.01                             main\n  0.00      0.01     0.00        1     0.00     0.00  ick_array_adaptive_enable\n  0.00      0.01     0.00        1     0.00     0.00  ick_pout\n  0.00      0.01     0.00        1     0.00     0.00  ick_resize\n  0.00      0.01     0.00        1     0.00     0.00  ick_stashinit\n\f\n\t\t\tCall graph\n\n\ngranularity: each sample hit covers 4 byte(s) for 100.00% of 0.01 seconds\n\nindex % time    self  children    called     name\n                                                 <spontaneous>\n[1]    100.0    0.01    0.00                 main [1]\n                0.00    0.00       1/1           ick_array_adaptive_enable [2]\n                0.00    0.00       1/1           ick_stashinit [5]\n                0.00    0.00       1/1           ick_pout [3]\n                0.00    0.00       1/1           ick_resize [4]\n-----------------------------------------------\n                0.00    0.00       1/1           main [1]\n[2]      0.0    0.00    0.00       1         ick_array_adaptive_enable [2]\n-----------------------------------------------\n                0.00    0.00       1/1           main [1]\n[3]      0.0    0.00    0.00       1         ick_pout [3]\n-----------------------------------------------\n                0.00    0.00       1/1           main [1]\n[4]      0.0    0.00    0.00       1         ick_resize [4]\n-----------------------------------------------\n                0.00    0.00       1/1           main [1]\n[5]      0.0    0.00    0.00       1         ick_stashinit [5]\n-----------------------------------------------\n\f\nIndex by function name\n\n   [2] ick_array_adaptive_enable [4] ick_resize            [1] main\n   [3] ick_pout                [5] ick_stashinit\n",
+      "sites": {
+        "guarded native syslib": 4,
+        "guarded native flow": 8,
+        "proved plain scalar transfer": 0,
+        "proved scalar nonzero": 0,
+        "proved snapshot-free": 2
+      }
+    },
+    {
+      "case": "stash",
+      "iterations": 5000000,
+      "profile": "Flat profile:\n\nEach sample counts as 0.01 seconds.\n  %   cumulative   self              self     total           \n time   seconds   seconds    calls  Ts/call  Ts/call  name    \n100.00      0.02     0.02                             main\n  0.00      0.02     0.00  5000001     0.00     0.00  ick_aref1_small\n  0.00      0.02     0.00        1     0.00     0.00  ick_array_adaptive_enable\n  0.00      0.02     0.00        1     0.00     0.00  ick_pout\n  0.00      0.02     0.00        1     0.00     0.00  ick_resize\n  0.00      0.02     0.00        1     0.00     0.00  ick_stashinit\n\f\n\t\t\tCall graph\n\n\ngranularity: each sample hit covers 4 byte(s) for 50.00% of 0.02 seconds\n\nindex % time    self  children    called     name\n                                                 <spontaneous>\n[1]    100.0    0.02    0.00                 main [1]\n                0.00    0.00 5000001/5000001     ick_aref1_small [2]\n                0.00    0.00       1/1           ick_array_adaptive_enable [3]\n                0.00    0.00       1/1           ick_stashinit [6]\n                0.00    0.00       1/1           ick_pout [4]\n                0.00    0.00       1/1           ick_resize [5]\n-----------------------------------------------\n                0.00    0.00 5000001/5000001     main [1]\n[2]      0.0    0.00    0.00 5000001         ick_aref1_small [2]\n-----------------------------------------------\n                0.00    0.00       1/1           main [1]\n[3]      0.0    0.00    0.00       1         ick_array_adaptive_enable [3]\n-----------------------------------------------\n                0.00    0.00       1/1           main [1]\n[4]      0.0    0.00    0.00       1         ick_pout [4]\n-----------------------------------------------\n                0.00    0.00       1/1           main [1]\n[5]      0.0    0.00    0.00       1         ick_resize [5]\n-----------------------------------------------\n                0.00    0.00       1/1           main [1]\n[6]      0.0    0.00    0.00       1         ick_stashinit [6]\n-----------------------------------------------\n\f\nIndex by function name\n\n   [2] ick_aref1_small         [4] ick_pout                [6] ick_stashinit\n   [3] ick_array_adaptive_enable [5] ick_resize            [1] main\n",
+      "sites": {
+        "guarded native syslib": 3,
+        "guarded native flow": 8,
+        "proved plain scalar transfer": 0,
+        "proved scalar nonzero": 0,
+        "proved snapshot-free": 0
+      }
+    },
+    {
+      "case": "sieve",
+      "iterations": 65536,
+      "profile": "Flat profile:\n\nEach sample counts as 0.01 seconds.\n no time accumulated\n\n  %   cumulative   self              self     total           \n time   seconds   seconds    calls  Ts/call  Ts/call  name    \n  0.00      0.00     0.00     6542     0.00     0.00  ick_pout\n  0.00      0.00     0.00        1     0.00     0.00  ick_array_adaptive_enable\n  0.00      0.00     0.00        1     0.00     0.00  ick_resize\n  0.00      0.00     0.00        1     0.00     0.00  ick_stashinit\n\f\n\t\t\tCall graph\n\n\ngranularity: each sample hit covers 4 byte(s) no time propagated\n\nindex % time    self  children    called     name\n                0.00    0.00    6542/6542        main [81]\n[1]      0.0    0.00    0.00    6542         ick_pout [1]\n-----------------------------------------------\n                0.00    0.00       1/1           main [81]\n[2]      0.0    0.00    0.00       1         ick_array_adaptive_enable [2]\n-----------------------------------------------\n                0.00    0.00       1/1           main [81]\n[3]      0.0    0.00    0.00       1         ick_resize [3]\n-----------------------------------------------\n                0.00    0.00       1/1           main [81]\n[4]      0.0    0.00    0.00       1         ick_stashinit [4]\n-----------------------------------------------\n\f\nIndex by function name\n\n   [2] ick_array_adaptive_enable [3] ick_resize\n   [1] ick_pout                [4] ick_stashinit\n",
+      "sites": {
+        "guarded native syslib": 6,
+        "guarded native flow": 20,
+        "proved plain scalar transfer": 0,
+        "proved scalar nonzero": 0,
+        "proved snapshot-free": 3
+      }
+    }
+  ]
+}
