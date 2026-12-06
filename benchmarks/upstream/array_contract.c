@@ -16,7 +16,8 @@ const char *ick_globalargv0="array-contract";
 int main(int argc,char **argv) {
     ick_array a={0},b={0},w={0};
     int cow=argc>1 && !strcmp(argv[1],"cow");
-    ick_stashinit();if(cow)ick_array_cow_enable();
+    int adaptive=argc>1 && !strcmp(argv[1],"adaptive");
+    ick_stashinit();if(cow)ick_array_cow_enable();if(adaptive)ick_array_adaptive_enable();
     ick_resize(ick_TAIL,&a,0,1u,(size_t)16);
     ick_resize(ick_TAIL,&b,0,1u,(size_t)8);
     ick_resize(ick_HYBRID,&w,0,2u,(size_t)3,(size_t)4);
@@ -52,5 +53,32 @@ int main(int argc,char **argv) {
     assert(GET(a,1)==7);
     free(a.dims);free(a.data.tail);free(b.dims);free(b.data.tail);
     free(w.dims);free(w.data.hybrid);
+    if(adaptive){
+      ick_array large={0};
+      ick_resize(ick_TAIL,&large,0,1u,(size_t)4096);
+      PUT(large,1,7);
+      unsigned eager=0,shared=0;
+      for(unsigned i=0;i<64;i++){
+        ick_stash(ick_TAIL,3,&large,NULL);
+        if(ick_first->save.a->dims==large.dims)shared++;else eager++;
+        PUT(large,1,99);
+        ick_retrieve(&large,ick_TAIL,3,0,NULL);assert(GET(large,1)==7);
+      }
+      assert(eager>shared && shared>=3);
+      /* Recover from mutation-heavy history when snapshots go read-only. */
+      shared=0;
+      for(unsigned i=0;i<128;i++){
+        ick_stash(ick_TAIL,3,&large,NULL);
+        if(ick_first->save.a->dims==large.dims)shared++;
+        ick_retrieve(&large,ick_TAIL,3,0,NULL);assert(GET(large,1)==7);
+      }
+      assert(shared>64);
+      /* More than cache capacity: overflow allocations still independent. */
+      for(unsigned i=0;i<100;i++)ick_stash(ick_TAIL,3,&large,NULL);
+      PUT(large,1,99);
+      for(unsigned i=0;i<100;i++){ick_retrieve(&large,ick_TAIL,3,0,NULL);assert(GET(large,1)==7);}
+      assert(!ick_first);free(large.dims);free(large.data.tail);
+    }
+    ick_stashinit();
     puts("array ownership contract passed");return 0;
 }
