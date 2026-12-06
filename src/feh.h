@@ -46,6 +46,8 @@ struct native_flow_edge {
   int kind, dest, opcode;
   int safe_overflow, shallow, binary_branch, dead_store;
   int induction_type, induction_overflow;
+  unsigned int fusion_label;
+  int overflow_range;
   unsigned long induction_index, induction_lo, induction_hi;
   int snapshot_kind, snapshot_site, snapshot_type;
   unsigned long snapshot_index, snapshot_element;
