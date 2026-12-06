@@ -953,6 +953,14 @@ static void prvar_access(node *np, FILE *fp, int freenode, int write)
               (void) fprintf(fp,",%luU,%luU))",idx->constant,small?1UL:page);
               break;
             }
+            if (array_fact && native_induction_bounds(np->lval,idx,(int)(array_fact-native_edges))) {
+              (void) fprintf(fp,"(/* proved affine induction bounds */ ICK_INDUCTION_ACCESS(%s,%s[%lu],",
+                  np->lval->opcode==ick_TAIL?"ick_TAIL":"ick_HYBRID",
+                  np->lval->opcode==ick_TAIL?"ick_tails":"ick_hybrids",np->lval->constant);
+              prexpr(idx,fp,freenode);
+              (void) fprintf(fp,",%s,%d))",np->lval->opcode==ick_TAIL?"tail":"hybrid",write);
+              break;
+            }
             if (array_fact && native_loop_bounds(np->lval,idx,(int)(array_fact-native_edges))) {
               (void) fprintf(fp,"(/* proved loop bounds */ ICK_LOOP_ACCESS(%s,%s[%lu],",
                   np->lval->opcode==ick_TAIL?"ick_TAIL":"ick_HYBRID",
@@ -2142,6 +2150,14 @@ void emit(tuple *tn, FILE *fp)
     switch(tn->type)
     {
     case GETS:
+      if (array_fact && array_fact->dead_store) {
+        fprintf(fp,"#ifdef ICK_DISABLE_INDUCTION\n/* proved dead scalar store */ ");
+        prexpr(tn->u.node->lval,fp,1);
+        fprintf(fp," = ");
+        prexpr(tn->u.node->rval,fp,1);
+        fprintf(fp,";\n#endif\n");
+        break;
+      }
       /* AIS: variableconstants means GETS has been generalised */
       if(variableconstants)
       {
@@ -2349,7 +2365,9 @@ void emit(tuple *tn, FILE *fp)
           /* Checked overflow must execute the original diagnostic path. */
           if (tn->u.target==1000 || tn->u.target==1030) {
             int proved=native_edges && native_edges[tn-tuples].safe_overflow;
-            if (proved) (void) fprintf(fp," && /* proved checked arithmetic range */ ICK_DF_GUARD(");
+            if (array_fact && array_fact->induction_overflow)
+              (void) fprintf(fp," && /* proved induction overflow range */ ICK_SHALLOW(");
+            else if (proved) (void) fprintf(fp," && /* proved checked arithmetic range */ ICK_DF_GUARD(");
             else (void) fprintf(fp," && (");
             (void) fprintf(fp,"((unsigned long)ick_onespots[%lu]%cick_onespots[%lu])<=65535UL)",
                  ix[0],tn->u.target==1000?'+':'*',ix[1]);
