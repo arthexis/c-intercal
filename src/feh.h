@@ -42,7 +42,7 @@ extern bool native_unbound_index(int type,unsigned long index);
 extern bool native_plain_scalar(const node *np);
 struct native_flow_edge {
   int kind, dest, opcode;
-  int safe_overflow;
+  int safe_overflow, shallow, binary_branch, dead_store;
   int snapshot_kind, snapshot_site, snapshot_type;
   unsigned long snapshot_index, snapshot_element;
   int array_type;

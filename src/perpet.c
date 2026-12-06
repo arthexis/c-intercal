@@ -1114,6 +1114,8 @@ static void native_snapshot_analyse(void)
 static void native_register_declarations(FILE *fp)
 {
   int type,i;
+  if (native_edges)
+    fprintf(fp,"#ifdef ICK_DISABLE_INDUCTION\n#define ICK_SHALLOW(x) (x)\n#else\n#define ICK_SHALLOW(x) 1\n#endif\n");
   if (native_edges) {
     fprintf(fp,"#ifdef ICK_DISABLE_LOCAL_SNAPSHOT\n#define ICK_LOCAL_SNAPSHOT_ACCESS(p,f) (f)\n#else\n#define ICK_LOCAL_SNAPSHOT_ACCESS(p,f) ((p)?(void*)(p):(f))\n#endif\n");
   }
@@ -1245,6 +1247,71 @@ static void native_flow_analyse(void)
   }
 }
 
+/* Recognize the exact optimizer-produced 2-!x branch expression.
+ * Every reachable logical edge must preserve an empty NEXT stack.
+ * Helper bodies remain emitted for trace and forced-stock execution. */
+static const node *native_branch_test(int i)
+{
+  const struct native_flow_edge *e=native_edges+i;
+  const tuple *t;
+  const node *a,*b;
+  if (!i) return NULL;
+  t=tuples+i-1;
+  if (e->kind!=3 || tuples[i].label || tuples[i].nextable ||
+      t->type!=GETS || !native_flow_ordinary(t)) return NULL;
+  a=t->u.node->lval; b=t->u.node->rval;
+  if (a->opcode!=e->opcode || a->constant!=e->value ||
+      b->opcode!=C_MINUS || !b->lval || !b->rval ||
+      b->lval->opcode!=MESH || b->lval->constant!=2 ||
+      b->rval->opcode!=C_LOGICALNOT) return NULL;
+  a=b->rval->rval;
+  if (!a || (a->opcode!=ick_ONESPOT && a->opcode!=ick_TWOSPOT)) return NULL;
+  return a;
+}
+static int native_balanced_successors(int i,int *a,int *b)
+{
+  tuple *t=tuples+i;
+  struct native_flow_edge *e=native_edges+i;
+  *a=i+1; *b=-1;
+  if (!native_flow_ordinary(t)) return 0;
+  switch(t->type) {
+    case GIVE_UP: *a=-1; return 1;
+    case GETS: case RESIZE: case READ_OUT: case WRITE_IN:
+    case STASH: case RETRIEVE: return 1;
+    case NEXT:
+      if (e->kind==1) { *a=e->dest; return 1; }
+      if (e->kind==2) return 1;
+      if (e->kind==3 && native_branch_test(i)) {
+        *b=e->dest; return 1;
+      }
+      if (native_arithmetic_prefix && t->u.target>=1000 &&
+          t->u.target<=1999) return 1;
+      return 0;
+    default: return 0;
+  }
+}
+static void native_shallow_analyse(void)
+{
+  int n=native_flow_prefix,i,a,b,head=0,tail=0,ok=1;
+  int *queue;
+  unsigned char *seen;
+  if (!native_edges || opoverused || n>4096) return;
+  queue=malloc((size_t)n*sizeof *queue); seen=calloc((size_t)n,1);
+  if (!queue || !seen) { free(queue);free(seen);return; }
+  queue[tail++]=0; seen[0]=1;
+  while (head<tail && ok) {
+    i=queue[head++];
+    if (!native_balanced_successors(i,&a,&b)) { ok=0;break; }
+    if (a>=n || b>=n) { ok=0;break; }
+    if (a>=0 && !seen[a]) { seen[a]=1;queue[tail++]=a; }
+    if (b>=0 && !seen[b]) { seen[b]=1;queue[tail++]=b; }
+  }
+  if (ok) for (i=0;i<n;++i) if (seen[i]) {
+    native_edges[i].shallow=1;
+    if (native_branch_test(i)) native_edges[i].binary_branch=1;
+  }
+  free(queue);free(seen);
+}
 static void run_optimiser(void)
 {
   tuple *tp;
@@ -1272,6 +1339,7 @@ static void run_optimiser(void)
   native_flow_analyse();
   native_snapshot_analyse();
   native_loop_analyse();
+  native_shallow_analyse();
 }
 
 
