@@ -944,9 +944,13 @@ static void prvar_access(node *np, FILE *fp, int freenode, int write)
                 np->lval->constant==array_fact->snapshot_index &&
                 (idx->opcode==MESH || idx->opcode==MESH32) &&
                 idx->constant==array_fact->snapshot_element) {
-              (void) fprintf(fp,"ICK_LOCAL_SNAPSHOT_ACCESS(ick_savedptr%d,ick_aref1(",array_fact->snapshot_site);
+              int small=native_small_array(np->lval);
+              unsigned long page=(idx->constant-1)*
+                (np->lval->opcode==ick_TAIL?2:4)/4096UL;
+              (void) fprintf(fp,"ICK_LOCAL_SNAPSHOT_ACCESS(ick_savedptr%d,%s(",array_fact->snapshot_site,
+                small?"ICK_SMALL_ARRAY_ACCESS":"ick_aref1_literal");
               prvar(np->lval,fp,freenode);
-              (void) fprintf(fp,",%luU,1))",idx->constant);
+              (void) fprintf(fp,",%luU,%luU))",idx->constant,small?1UL:page);
               break;
             }
             if (array_fact && native_loop_bounds(np->lval,idx,(int)(array_fact-native_edges))) {
