@@ -1500,7 +1500,17 @@ static void native_dead_store_analyse(void)
 static void native_fusion_analyse(void)
 {
   int i,j,k,a,b,ok;
-  if (!native_edges || !native_arithmetic_prefix || opoverused) return;
+  unsigned char alternate[4096]={0};
+  if (!native_edges || !native_arithmetic_prefix || opoverused ||
+      native_flow_prefix>4096) return;
+  /* Same rejection predicate as the former per-block graph scan.
+   * Record all non-fallthrough arrivals once, including second edges. */
+  for (k=0;k<native_flow_prefix;++k) if (native_edges[k].shallow) {
+    if (!native_balanced_successors(k,&a,&b)) return;
+    if (a>=native_flow_prefix || b>=native_flow_prefix) return;
+    if (a>=0 && a!=k+1) alternate[a]=1;
+    if (b>=0) alternate[b]=1;
+  }
   for (i=0;i+4<native_flow_prefix && i+4<native_arithmetic_prefix;++i) {
     tuple *t=tuples+i,*u=t+1,*v=t+2,*w=t+3;
     node *x,*y,*z;
@@ -1522,10 +1532,7 @@ static void native_fusion_analyse(void)
           native_edges[j].dead_store ||
           (j>i && (tuples[j].label || tuples[j].nextable))) ok=0;
     }
-    for (k=0;k<native_flow_prefix && ok;++k) if (native_edges[k].shallow) {
-      if (!native_balanced_successors(k,&a,&b)) {ok=0;break;}
-      if ((a>i && a<i+4 && a!=k+1) || (b>i && b<i+4)) ok=0;
-    }
+    for (j=i+1;j<i+4;++j) if (alternate[j]) ok=0;
     if (ok) {native_edges[i].fusion_label=label; i+=3;}
   }
 }
