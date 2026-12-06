@@ -1634,7 +1634,7 @@ static void generate_code(FILE *ifp, FILE *ofp,
 	     }
 	   }
 	   if (native_flow_prefix && !opoverused && (ntails || nhybrids))
-     fprintf(ofp,"#ifndef ICK_DISABLE_ARRAY_COW\n    ick_array_adaptive_enable();\n#ifdef ICK_EXPERIMENTAL_PAGES\n    ick_array_pages_enable();\n#endif\n#endif\n");
+     fprintf(ofp,"#ifndef ICK_DISABLE_ARRAY_COW\n    ick_array_adaptive_enable();\n#if defined(ICK_AUTO_ARRAY_STORAGE)\n    ick_array_auto_enable();\n#elif defined(ICK_EXPERIMENTAL_PAGES)\n    ick_array_pages_enable();\n#endif\n#endif\n");
    if (ntails&&!pickcompile)
 	   {
 	     (void) fprintf(ofp,

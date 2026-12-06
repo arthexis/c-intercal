@@ -648,7 +648,10 @@ void ick_binin(unsigned int type, ick_array *a, bool forget)
 
   if(!ick_cesspoolin) ick_cesspoolin=stdin; /* AIS */
 
-  if (!forget) array_detach(type,a);
+  if (!forget) {
+    if (array_pages==2) locality_bulk(type,a);
+    array_detach(type,a);
+  }
   if(ick_clcsem) {clcbinin(type, a, forget); return;} /* AIS */
 
   for (i = 0 ; i < a->dims[0] ; i++) {
@@ -669,17 +672,23 @@ void ick_binout(unsigned int type, const ick_array *a)
   static unsigned int lastout = 0;
   unsigned int c;
   size_t i;
+  const struct ick_page_table *table=NULL;
+  size_t width=type==ick_TAIL?sizeof(ick_type16):sizeof(ick_type32);
 
   if (a->rank != 1)
     ick_lose(IE241, ick_lineno, (const char *)NULL);
 
   if(!ick_cesspoolout) ick_cesspoolout=stdout; /* AIS */
 
-  page_materialize(type,(ick_array*)a);
-  if(ick_clcsem) {clcbinout(type, a); return;} /* AIS */
+  if(ick_clcsem) {page_materialize(type,(ick_array*)a); clcbinout(type, a); return;}
+  if (array_pages && !a->data.tail) table=*page_find(a); /* AIS */
 
   for (i = 0 ; i < a->dims[0] ; i++) {
-    if (type == ick_TAIL)
+    if (table) {
+      const struct ick_page *p=table->pages[i/(ICK_PAGE_BYTES/width)];
+      size_t offset=i%(ICK_PAGE_BYTES/width);
+      c=lastout-(type==ick_TAIL?p->data.tail[offset]:p->data.hybrid[offset]);
+    } else if (type == ick_TAIL)
       c = lastout - a->data.tail[i];
     else
       c = lastout - a->data.hybrid[i];
@@ -767,6 +776,7 @@ unsigned int ick_assign(char *dest, unsigned int type, bool forget,
   }
 
   va_end(ap);
+  if (array_pages==2) locality_bulk(type,a);
   array_detach(type,a);
 
   if (type == ick_TAIL)
@@ -781,6 +791,7 @@ void *ick_aref1(unsigned int type, ick_array *a, unsigned int v, int write)
   void *page;
   if (a->rank!=1 || !v || (size_t)v>a->dims[0])
     ick_lose(IE241,ick_lineno,(const char*)NULL);
+  if (write && array_pages==2) locality_write(type,a,v-1);
   page=page_access(type,a,v-1,write);
   if (page) return page;
   if (write) array_detach(type,a);
@@ -892,7 +903,7 @@ void ick_stashinit(void)
   while (shared_cached) free(shared_cache[--shared_cached]);
   while (descriptor_cached) free(descriptor_cache[--descriptor_cached]);
   while (array_box_cached) free(array_box_cache[--array_box_cached]);
-  memset(policies,0,sizeof policies); array_epoch=0;
+  memset(policies,0,sizeof policies); memset(locality,0,sizeof locality); array_epoch=0;
   ick_first = NULL;
 }
 
@@ -954,7 +965,7 @@ void ick_stash(unsigned int type, unsigned int index, void *from, ick_overop* oo
     unsigned int i;
     ick_first->save.a = array_cow==2 && !array_uncached(type,index) && descriptor_cached ? descriptor_cache[--descriptor_cached] : (ick_array*)malloc(sizeof(ick_array));
     if (ick_first->save.a == NULL) ick_lose(IE222, ick_lineno, (const char *)NULL);
-    if (page_snapshot(type,a,ick_first->save.a)) return;
+    if (locality_stash(type,index,a) && page_snapshot(type,a,ick_first->save.a)) return;
     page_materialize(type,a);
     if (array_share(a,type,index)) { *ick_first->save.a=*a; return; }
     ick_first->save.a->rank = a->rank;
@@ -1003,6 +1014,7 @@ void ick_retrieve(void *to, unsigned int type, unsigned int index,
       /*@-branchstate@*/ /* it's a union, so one valid is correct */
 
       if (a->rank) {
+        if (array_pages==2) locality_restore(type,a);
         if (array_cow==2) {
           struct shared_array **entry=shared_find(a->dims);
           ++array_epoch;
