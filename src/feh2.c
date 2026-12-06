@@ -46,6 +46,51 @@ int emitlineno;   /* line number for errors encountered during emit */
 int mark112 = 0; /* AIS: Mark the ick_next generated tuple for W112 */
 /*@=exportlocal@*/
 
+/* Stable callback names are an emission-only identity map. Distinct
+ * parser nodes keep distinct getter/setter pairs and recursion guards.
+ * Ordinals follow parser list order, not allocation order or contents.
+ * Pointer values are used only for lookup, as in legacy emission. */
+struct callback_identity { unsigned long address, ordinal; };
+static struct callback_identity *callback_ids;
+static size_t callback_count;
+static int callback_compare(const void *a,const void *b)
+{
+  unsigned long x=((const struct callback_identity*)a)->address;
+  unsigned long y=((const struct callback_identity*)b)->address;
+  return x<y?-1:x>y;
+}
+void prepare_callback_ids(void)
+{
+  const char *opt=getenv("ICK_EXPERIMENTAL_STABLE_CALLBACKS");
+  node *p;
+  size_t n=0,i;
+  free(callback_ids); callback_ids=NULL; callback_count=0;
+  if (!opt || strcmp(opt,"1") || !native_arithmetic_prefix || !opoverused)
+    return;
+  for (p=firstslat;p;p=p->nextslat) if (++n>65536) return;
+  if (!n) return;
+  callback_ids=malloc(n*sizeof *callback_ids);
+  if (!callback_ids) return;
+  for (p=firstslat,i=0;p;p=p->nextslat,++i) {
+    callback_ids[i].address=(unsigned long)p;
+    callback_ids[i].ordinal=(unsigned long)i+1;
+  }
+  qsort(callback_ids,n,sizeof *callback_ids,callback_compare);
+  for (i=1;i<n;++i) if (callback_ids[i-1].address==callback_ids[i].address) {
+    free(callback_ids); callback_ids=NULL; return;
+  }
+  callback_count=n;
+}
+static unsigned long callback_id(unsigned long address)
+{
+  struct callback_identity key,*found;
+  if (!callback_count) return address;
+  key.address=address; key.ordinal=0;
+  found=bsearch(&key,callback_ids,callback_count,sizeof key,callback_compare);
+  if (!found) ick_lose(IE778,emitlineno,(const char*)NULL);
+  return found ? found->ordinal : address;
+}
+
 /* AIS: From perpet.c */
 extern bool pickcompile;
 extern bool ick_clcsemantics;
@@ -1200,9 +1245,9 @@ static void revprexpr(node *np, FILE *fp, node *target)
        Technically speaking, np->rval could be casted to anything; but
        all implementations I've ever seen cast unique pointers to unique
        numbers, which is good enough for our purposes. */
-    (void) fprintf(fp, ".get=ick_og%lx;\n  ", (unsigned long)np->rval);
+    (void) fprintf(fp, ".get=ick_og%lx;\n  ", callback_id((unsigned long)np->rval));
     ooprvar(np->lval, fp, 0);
-    (void) fprintf(fp, ".set=ick_os%lx;\n", (unsigned long)np->rval);
+    (void) fprintf(fp, ".set=ick_os%lx;\n", callback_id((unsigned long)np->rval));
     break;
 
   case AND:
@@ -1440,9 +1485,9 @@ void prexpr(node *np, FILE *fp, int freenode)
 	 Technically speaking, np->rval could be casted to anything; but
 	 all implementations I've ever seen cast unique pointers to unique
 	 numbers, which is good enough for our purposes. */
-      (void) fprintf(fp, ".get=ick_og%lx),(", (unsigned long)np->rval);
+      (void) fprintf(fp, ".get=ick_og%lx),(", callback_id((unsigned long)np->rval));
       ooprvar(np->lval, fp, 0);
-      (void) fprintf(fp, ".set=ick_os%lx),(", (unsigned long)np->rval);
+      (void) fprintf(fp, ".set=ick_os%lx),(", callback_id((unsigned long)np->rval));
       prvar(np->lval, fp, freenode);
       /* np->rval will be freed later, when its expression is printed */
       (void) fprintf(fp, "))");
@@ -1550,7 +1595,7 @@ void prexpr(node *np, FILE *fp, int freenode)
           if (direct) {
             (void) fprintf(fp,"(/* guarded direct alias */ ICK_DF_ALIAS(");
             ooprvar(np,fp,0);
-            (void) fprintf(fp,".get==ick_og%lx,%s[%lu],",callback,
+            (void) fprintf(fp,".get==ick_og%lx,%s[%lu],",callback_id(callback),
                 np->opcode==ick_ONESPOT?"ick_onespots":"ick_twospots",target);
           }
 	  ooprvar(np, fp, freenode);
@@ -3158,7 +3203,7 @@ void emitslatproto(FILE* fp)
   while(np)
   {
     fprintf(fp,"%s ick_og%lx(%s);\nvoid ick_os%lx(%s, void(*)());\n",
-	    t,(unsigned long)np,t,(unsigned long)np,t);
+	    t,callback_id((unsigned long)np),t,callback_id((unsigned long)np),t);
     np=np->nextslat;
   }
 }
@@ -3175,13 +3220,13 @@ void emitslat(FILE* fp)
 	    "void ick_os%lx(%s a, void(*f)())\n{\n  static int l=0;\n"
 	    "  if(l)\n  {\n    if(!f) ick_lose(IE994, ick_lineno, (const char *)NULL);\n"
 	    "    f(a,0);\n    return;\n  }\n  l=1;\n",
-	    (unsigned long)np,t);
+	    callback_id((unsigned long)np),t);
     temp=cons(C_A, 0, 0);
     revprexpr(np, fp, temp); /* revprexpr can't free */
     fprintf(fp,"  l=0;\n}\n");
     fprintf(fp,"%s ick_og%lx(%s t)\n{\n  %s a;\n  static int l=0;\n"
 	    "  if(l) return t;\n  l=1;\n  a=",
-	    t,(unsigned long)np,t,t);
+	    t,callback_id((unsigned long)np),t,t);
     prexpr(np, fp, 0);
     fprintf(fp,";\n  l=0;\n  return a;\n}\n");
     np=np->nextslat;

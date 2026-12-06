@@ -14,6 +14,7 @@ extern void optimize(node *np);
 /*@observer@*/ /*@null@*/ extern const char *nameof(int value, const assoc table[]);
 extern void emit(tuple *tn, FILE *fp);
 extern void emittextlines(FILE *fp);
+extern void prepare_callback_ids(void);
 extern void emitslatproto(FILE *fp); /* AIS: emit prototypes for /-functions */
 extern void emitslat(FILE* fp); /* AIS: emit bodies of /-functions */
 extern int  comefromsearch(tuple *tn, unsigned int index); /* AIS */
