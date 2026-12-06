@@ -672,17 +672,23 @@ void ick_binout(unsigned int type, const ick_array *a)
   static unsigned int lastout = 0;
   unsigned int c;
   size_t i;
+  const struct ick_page_table *table=NULL;
+  size_t width=type==ick_TAIL?sizeof(ick_type16):sizeof(ick_type32);
 
   if (a->rank != 1)
     ick_lose(IE241, ick_lineno, (const char *)NULL);
 
   if(!ick_cesspoolout) ick_cesspoolout=stdout; /* AIS */
 
-  page_materialize(type,(ick_array*)a);
-  if(ick_clcsem) {clcbinout(type, a); return;} /* AIS */
+  if(ick_clcsem) {page_materialize(type,(ick_array*)a); clcbinout(type, a); return;}
+  if (array_pages && !a->data.tail) table=*page_find(a); /* AIS */
 
   for (i = 0 ; i < a->dims[0] ; i++) {
-    if (type == ick_TAIL)
+    if (table) {
+      const struct ick_page *p=table->pages[i/(ICK_PAGE_BYTES/width)];
+      size_t offset=i%(ICK_PAGE_BYTES/width);
+      c=lastout-(type==ick_TAIL?p->data.tail[offset]:p->data.hybrid[offset]);
+    } else if (type == ick_TAIL)
       c = lastout - a->data.tail[i];
     else
       c = lastout - a->data.hybrid[i];
