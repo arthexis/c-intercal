@@ -1938,6 +1938,84 @@ void emittextlines(FILE *fp)
 }
 
 /*@-nestedextern@*/
+/* Experimental single-entry arithmetic basic block. Only closed, shallow,
+ * non-overloaded programs with pure narrow operands and a promoted result
+ * qualify. Keep all original tuples and labels for the diagnostic path.
+ * The caller emits this inside the first GETS guard, before any writes. */
+static int fusion_operand(const node *n)
+{
+  return n && ((n->opcode==MESH || n->opcode==MESH32) ?
+    n->constant<=65535UL :
+    n->opcode==ick_ONESPOT && native_local(n->opcode,n->constant));
+}
+static int fusion_register(const node *n,unsigned long index)
+{
+  return n && n->opcode==ick_ONESPOT && n->constant==index;
+}
+static void emit_fused_arithmetic(tuple *tn,FILE *fp)
+{
+  int k=(int)(tn-tuples),j;
+  tuple *b,*c,*d;
+  atom *v;
+  unsigned long ix[6],tx[5];
+  unsigned found=0,label;
+  char operation;
+  if (!native_edges || opoverused || k<0 ||
+      k+4>=native_arithmetic_prefix || k+4>=native_flow_prefix) return;
+  b=tn+1; c=tn+2; d=tn+3;
+  if (b->type!=GETS || c->type!=NEXT || d->type!=GETS ||
+      c->optversion || native_edges[k+2].kind) return;
+  for (j=0;j<4;++j)
+    if (!native_edges[k+j].shallow || native_edges[k+j].dead_store ||
+        (tn+j)->label || (tn+j)->nextable) return;
+  label=c->u.target;
+  if (label!=1000 && label!=1009 && label!=1010 &&
+      label!=1030 && label!=1039) return;
+  for (v=oblist;v<obdex;++v) {
+    if (v->type==ick_ONESPOT && v->extindex>=1 && v->extindex<=6) {
+      ix[v->extindex-1]=v->intindex; found |= 1U<<(v->extindex-1);
+    }
+    if (v->type==ick_TWOSPOT && v->extindex>=1 && v->extindex<=5) {
+      tx[v->extindex-1]=v->intindex; found |= 1U<<(v->extindex+5);
+    }
+  }
+  if (found!=2047 || !fusion_register(tn->u.node->lval,ix[0]) ||
+      !fusion_register(b->u.node->lval,ix[1]) ||
+      !fusion_register(d->u.node->rval,ix[2]) ||
+      d->u.node->lval->opcode!=ick_ONESPOT ||
+      !native_local(ick_ONESPOT,d->u.node->lval->constant) ||
+      !fusion_operand(tn->u.node->rval) || !fusion_operand(b->u.node->rval))
+    return;
+  operation=label==1010?'-':(label==1030 || label==1039)?'*':'+';
+  fprintf(fp,"#if defined(ICK_EXPERIMENTAL_FUSION) && !defined(ICK_DISABLE_NATIVE_FLOW) && !defined(ICK_DISABLE_SCALAR_DATAFLOW)\n"
+    "/* experimental fused arithmetic block %u */\n"
+    "if (!ick_printflow && ick_nextindex>=0 && ick_nextindex<=ick_MAXNEXT-32",label);
+  /* Match the existing native syslib admission, including flags set
+   * internally by the library. No extra assumptions about IGNORE. */
+  for (j=0;j<6;++j)
+    if (native_never_ignored(ick_ONESPOT,ix[j]))
+      fprintf(fp," && ICK_DF_GUARD(!ick_oneforget[%lu])",ix[j]);
+    else fprintf(fp," && !ick_oneforget[%lu]",ix[j]);
+  for (j=0;j<5;++j)
+    if (native_never_ignored(ick_TWOSPOT,tx[j]))
+      fprintf(fp," && ICK_DF_GUARD(!ick_twoforget[%lu])",tx[j]);
+    else fprintf(fp," && !ick_twoforget[%lu]",tx[j]);
+  fprintf(fp,") {\nunsigned long fa=(unsigned long)(");
+  prexpr(tn->u.node->rval,fp,0);
+  fprintf(fp,"), fb=(unsigned long)(");
+  prexpr(b->u.node->rval,fp,0);
+  fprintf(fp,"), fv=fa%cfb;\n",operation);
+  if (label==1000 || label==1030) fprintf(fp,"if (fv<=65535UL) {\n");
+  fprintf(fp,"ick_onespots[%lu]=(ick_type16)fa; ick_onespots[%lu]=(ick_type16)fb;\n"
+    "ick_onespots[%lu]=(ick_type16)fv;\n",ix[0],ix[1],ix[2]);
+  if (label==1009 || label==1039)
+    fprintf(fp,"ick_onespots[%lu]=fv>65535UL?2:1;\n",ix[3]);
+  prexpr(d->u.node->lval,fp,0);
+  fprintf(fp,"=(ick_type16)fv; goto NF%d;\n",k+4);
+  if (label==1000 || label==1030) fprintf(fp,"}\n");
+  fprintf(fp,"}\n#endif\n");
+}
+
 void emit(tuple *tn, FILE *fp)
 /* emit code for the given tuple */
 {
@@ -2159,6 +2237,7 @@ void emit(tuple *tn, FILE *fp)
     switch(tn->type)
     {
     case GETS:
+      emit_fused_arithmetic(tn,fp);
       if (array_fact && array_fact->dead_store) {
         fprintf(fp,"#ifdef ICK_DISABLE_INDUCTION\n/* proved dead scalar store */ ");
         prexpr(tn->u.node->lval,fp,1);
