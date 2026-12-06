@@ -69,3 +69,5 @@ doc/*.pdf
 *.tar.gz
 *.tar.bz2
 *.tar.lzma
+
+__pycache__/

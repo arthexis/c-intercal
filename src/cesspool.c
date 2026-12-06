@@ -696,8 +696,17 @@ void ick_resize(va_alist) va_dcl
 
 /*@null@*/ ick_stashbox *ick_first; /* AIS: made non-static so it can be seen by unravel.c */
 
+/* Only detached scalar boxes are cached. Active lists (including saved
+ * backtracking states) retain their existing ownership and representation.
+ * The multithreader is cooperative; the cache has no semantic state. */
+#define ICK_SCALAR_CACHE_LIMIT 64
+static ick_stashbox *scalar_cache[ICK_SCALAR_CACHE_LIMIT];
+static unsigned int scalar_cached;
+
 void ick_stashinit(void)
 {
+  while (scalar_cached)
+    free(scalar_cache[--scalar_cached]);
   ick_first = NULL;
 }
 
@@ -732,7 +741,10 @@ void ick_stash(unsigned int type, unsigned int index, void *from, ick_overop* oo
   ick_stashbox *sp;
   dummyoo.get = (ick_type32 (*)(ick_type32))NULL;
   dummyoo.set = (void (*)(ick_type32, void(*)()))NULL;
-  sp = (ick_stashbox*)malloc(sizeof(ick_stashbox));
+  if ((type == ick_ONESPOT || type == ick_TWOSPOT) && scalar_cached)
+    sp = scalar_cache[--scalar_cached];
+  else
+    sp = (ick_stashbox*)malloc(sizeof(ick_stashbox));
   if (sp == NULL) ick_lose(IE222, ick_lineno, (const char *)NULL);
   sp->ick_next = ick_first;
   ick_first = sp;
@@ -825,7 +837,11 @@ void ick_retrieve(void *to, unsigned int type, unsigned int index,
       free(sp->save.a->data.hybrid);
     free(sp->save.a);
   }
-  free(sp);
+  if ((type == ick_ONESPOT || type == ick_TWOSPOT) &&
+      scalar_cached < ICK_SCALAR_CACHE_LIMIT)
+    scalar_cache[scalar_cached++] = sp;
+  else
+    free(sp);
 }
 
 /**********************************************************************

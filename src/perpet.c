@@ -70,7 +70,7 @@ LICENSE TERMS
 # define CC "gcc"
 #endif
 
-#define ARGSTRING "abcdefghlmoptuvwxyCEFHOPUYX@"
+#define ARGSTRING "abcdefghlmoptuvwxyCEFHNOPUYX@"
 
 /* unused st variable quiets a GCC4 warning */
 #define ICK_SYSTEM(x) do{int st;if(showsystem)fprintf(stderr,"%s\n",x); \
@@ -126,6 +126,8 @@ bool opoverused;       /* Is operand overloading used? */
 /*@null@*/ node* firstslat=0;      /* The first slat expression in the program */
 /*@null@*/ node* prevslat=0;       /* The last slat expression used so far */
 
+static bool native_arithmetic; /* opt-in host arithmetic lowering */
+int native_arithmetic_prefix; /* eligible user tuple count, or zero */
 static bool dooptimize;	/* do optimizations? (controlled by -O) */
 static bool ick_clockface;	/* set up output to do IIII for IV */
 
@@ -235,6 +237,7 @@ static void print_usage(const char *prog, const char *options)
   fprintf(stderr,"\t-E\t:never include system libraries (prevents -P)\n");
   fprintf(stderr,"\t-t\t:traditional mode, accept only INTERCAL-72\n");
   fprintf(stderr,"\t-C\t:clockface output (e.g. use IIII instead of IV)\n");
+  fprintf(stderr,"\t-N\t:experimental guarded native arithmetic (requires -b -Of)\n");
   fprintf(stderr,"\t-O\t:optimize expresssions in generated code\n");
   /* AIS: Changed the help message for the previous line (because the
      function of -O has changed). I wrote the next group of options. */
@@ -363,6 +366,9 @@ static void parse_options(int argc, char *argv[])
       if(pickcompile) ick_lose(IE111, 1, (const char*) NULL); /* AIS */
       break;
 
+    case 'N':
+      native_arithmetic = true;
+      break;
     case 'O':
       dooptimize = true;
       variableconstants = false; /* AIS */
@@ -646,6 +652,72 @@ static void find_intercal_base(char* chp)
  * @param ick_sysdir The ick data directory.
  * @note May (directly) call ick_lose() with IE127.
  */
+/* Inspect only parsed user tuples, before automatic library inclusion.
+ * Reject all unknown/observable constructs rather than prove them harmless. */
+static int native_prefix(void)
+{
+  tuple *tp;
+  int calls = 0;
+  if (!native_arithmetic || !nocompilerbug || !dooptimize || !flowoptimize ||
+      ick_Base != 2 || nosyslib || pickcompile || useickec || multithread ||
+      opoverused || createsused || variableconstants || coopt || yukdebug ||
+      yukprofile || cdebug || useprintflow || ick_clcsemantics ||
+      ick_traditional || ick_checkforbugs || optdebug)
+    return 0;
+  for (tp=tuples; tp->type; ++tp) {
+    if (tp->exechance != 100 || tp->maybe || tp->preproc || tp->setweave ||
+        tp->onceagainflag != onceagain_NORMAL ||
+        (tp->label >= 1000 && tp->label <= 1999)) return 0;
+    switch (tp->type) {
+      case NEXT:
+        if (tp->u.target >= 5000 && tp->u.target <= 5699) return 0;
+        if (tp->u.target >= 1000 && tp->u.target <= 1999) {
+          switch (tp->u.target) {
+            case 1000:
+            case 1009:
+            case 1010:
+            case 1020:
+            case 1030:
+            case 1039:
+            case 1040:
+            case 1509:
+            case 1510:
+            case 1549:
+            case 1550:
+              break;
+            default: return 0;
+          }
+          ++calls;
+        }
+        break;
+      case GETS: case RESIZE: case STASH: case RETRIEVE:
+      case FORGET: case RESUME: case READ_OUT: case WRITE_IN: case GIVE_UP:
+        break;
+      default: return 0;
+    }
+  }
+  /* Prevent ordinary fall-through into appended syslib. */
+  return calls && tp>tuples && tp[-1].type==GIVE_UP ? (int)(tp-tuples) : 0;
+}
+
+/* Compare the actual opened stream, not merely its file name. */
+#include "native-syslib.h"
+static bool native_library_matches(FILE *stream)
+{
+  const char *const *line;
+  const unsigned char *p;
+  bool same = true;
+  if (fseek(stream,0L,SEEK_SET)!=0) return false;
+  for (line=native_syslib_lines; *line && same; ++line)
+    for (p=(const unsigned char*)*line; *p; ++p)
+      if (fgetc(stream) != *p) { same=false; break; }
+  if (same && fgetc(stream)!=EOF) same=false;
+  if (ferror(stream)) same=false;
+  if (fseek(stream,0L,SEEK_SET)!=0) ick_lose(IE127,1,(const char*)NULL);
+  clearerr(stream);
+  return same;
+}
+
 static void check_syslib(/*@partial@*/ char *buffer,
                          size_t size,
                          /*@out@*/ bool *needsyslib,
@@ -655,6 +727,7 @@ static void check_syslib(/*@partial@*/ char *buffer,
     tuple *tp;
     struct linerange_t *lp;
 
+    native_arithmetic_prefix = native_prefix();
     if (nosyslib || pickcompile) { 
 	*needsyslib = false;
 	return;
@@ -693,6 +766,9 @@ static void check_syslib(/*@partial@*/ char *buffer,
 					   "%s%d.%di", lp->libname, ick_Base, ick_Base);
 	    if (ick_findandfreopen(buffer, ick_sysdir, "r", argv0, stdin) == NULL)
 		ick_lose(IE127, 1, (const char*) NULL);
+    if (native_arithmetic_prefix &&
+        (lp->start != 1000 || !native_library_matches(stdin)))
+      native_arithmetic_prefix = 0;
 #ifdef USE_YYRESTART
 	    yyrestart(stdin);
 #endif /* USE_YYRESTART */

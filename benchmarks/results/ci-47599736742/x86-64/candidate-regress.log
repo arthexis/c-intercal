@@ -1,0 +1,60 @@
+./ick -F -b -OfN pit/beer.i
+./ick -b -OfN pit/bubble.i
+./ick -b -OfN pit/fft.i
+./ick -b -OfN pit/flonck.i
+./ick -b -OfN pit/icat.i
+./ick -b -OfN pit/interfunge.i
+./ick -b -OfN pit/rot13.i
+./ick -b -OfN pit/rot13b.i
+./ick -b -OfN pit/pi.i
+./ick -b -OfN pit/pow.i
+./ick -m -b -OfN pit/pass.i
+./ick -b -OfN pit/quine.i
+./ick -b -OfN pit/sort.i
+./ick -b -OfN pit/tpk.i
+./ick -b -OfN pit/unlambda.i
+./ick -b -OfN pit/yapp.i
+./ick -b -OfN pit/tests/ais1.i
+./ick -b -OfN pit/tests/ais2.i
+./ick -b -OfN pit/tests/count.3i
+./ick -b -OfN pit/tests/hello.i
+./ick -b -OfN pit/tests/ignorearray.i
+./ick -b -OfN pit/tests/ignorret.i
+./ick -m -b -OfN pit/tests/permute.i
+./ick -b -OfN pit/tests/sink.i
+./ick -b -OfN pit/tests/test1.i
+./ick -b -OfN pit/tests/test2.i
+./ick -b -OfN pit/tests/testonce.i
+./ick -b -OfN pit/tests/testsplat.i
+./ick -m -b -OfN pit/tests/whileadd.i
+Regression test of beer succeeded.
+Regression test of bubble succeeded.
+Regression test of fft-delta succeeded.
+Regression test of fft-tophat succeeded.
+Regression test of flonck succeeded.
+Regression test of icat succeeded.
+Regression test of interfunge succeeded.
+Regression test of rot13 succeeded.
+Regression test of rot13b succeeded.
+Regression test of pi succeeded.
+Regression test of pow succeeded.
+Regression test of pass succeeded.
+Regression test of quine succeeded.
+Regression test of sort succeeded.
+Regression test of tpk succeeded.
+Regression test of unlambda succeeded.
+Regression test of yapp succeeded.
+Regression test of ais1 succeeded.
+Regression test of ais2 succeeded.
+Regression test of count succeeded.
+Regression test of hello succeeded.
+Regression test of ignorearray succeeded.
+Regression test of ignorret succeeded.
+Regression test of permute succeeded.
+Regression test of sink succeeded.
+Regression test of test1 succeeded.
+Regression test of test2 succeeded.
+Regression test of testonce succeeded.
+Regression test of testsplat succeeded.
+Regression test of whileadd succeeded.
+Tests complete.

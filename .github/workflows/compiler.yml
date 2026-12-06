@@ -1,0 +1,45 @@
+name: Native compiler verification
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: build
+        run: |
+          mkdir -p "$RUNNER_TEMP/results"
+          ci/build.sh "$RUNNER_TEMP/build"
+      - name: Upstream regression suite (pristine)
+        run: |
+          ci/regress.sh "$RUNNER_TEMP/build/stock" -b
+      - name: Upstream regression suite (candidate default)
+        if: always() && steps.build.outcome == 'success'
+        run: ci/regress.sh "$RUNNER_TEMP/build/candidate" -b
+      - name: Upstream regression suite (candidate native)
+        if: always() && steps.build.outcome == 'success'
+        run: ci/regress.sh "$RUNNER_TEMP/build/candidate" '-b -OfN'
+      - name: Differential contracts
+        if: always() && steps.build.outcome == 'success'
+        run: ci/contracts.sh "$RUNNER_TEMP/build/stock" "$RUNNER_TEMP/build/candidate" "$RUNNER_TEMP/results"
+      - name: Verified performance measurements
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          for case in arithmetic stash alias sieve; do
+            python3 benchmarks/compare.py --stock "$RUNNER_TEMP/build/stock" --candidate "$RUNNER_TEMP/build/candidate" --case "$case" --output "$RUNNER_TEMP/results/$case.json"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compiler-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/results/*.json
+            ${{ runner.temp }}/build/*/regress.log
