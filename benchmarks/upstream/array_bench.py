@@ -9,6 +9,7 @@ def main():
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--elements",type=int,choices=(256,65536))
     p.add_argument("--depth",type=int,choices=(1,64))
+    p.add_argument("--workload",choices=("read","one-write","all-write","dense"))
     a=p.parse_args();tree=a.tree.resolve();rows=[]
     with tempfile.TemporaryDirectory(prefix="ick-array-") as tmp:
         d=Path(tmp);here=Path(__file__).resolve().parent
@@ -20,9 +21,10 @@ def main():
         for n,depth in ((256,1),(65536,64),(65536,1)):
           if a.elements and n!=a.elements or a.depth and depth!=a.depth:continue
           rounds=12800 if depth==1 else 200
-          for workload in ("read","one-write","all-write"):
-            oracle=f"{rounds*depth*(depth+13 if workload=='all-write' else 14)}\n".encode()
-            for mode in ("stock","cow","adaptive","page"):
+          for workload in ("read","one-write","all-write","dense") if n==65536 and depth==64 else ("read","one-write","all-write"):
+            if a.workload and workload!=a.workload:continue
+            oracle=f"{rounds*depth*(depth+13 if workload in ('all-write','dense') else 14)}\n".encode()
+            for mode in ("stock","cow","adaptive","page","auto"):
                 args=[mode,workload,str(n),str(depth)]
                 q=subprocess.run([str(d/"alloc"),*args],capture_output=True,check=True,timeout=30)
                 if q.stdout!=oracle:raise RuntimeError(f"{workload}: {q.stdout!r} != {oracle!r}")

@@ -15,7 +15,7 @@ def main():
         subprocess.run([str(tree/"ick"),"-b","-OfN","-c","stash.i"],cwd=d,env=env,check=True,timeout=30)
         c=(d/"stash.c").read_text();assert "ick_array_adaptive_enable();" in c
         compile_command(["gcc","-O2",str(ROOT/"benchmarks/measure.c"),"-o",str(d/"measure")],d)
-        for name,flags,content in [("eager",["-DICK_DISABLE_ARRAY_COW"],c),("cow",[],c.replace("ick_array_adaptive_enable();","ick_array_cow_enable();")),("adaptive",[],c)]:
+        for name,flags,content in [("eager",["-DICK_DISABLE_ARRAY_COW"],c),("cow",[],c.replace("ick_array_adaptive_enable();","ick_array_cow_enable();")),("adaptive",[],c),("auto",["-DICK_AUTO_ARRAY_STORAGE"],c)]:
             f=d/(name+".c");f.write_text(content)
             compile_command(["gcc","-O2",*flags,"-I"+str(tree),str(f),str(tree/"libick.a"),"-o",str(d/name)],d)
             samples=[]
