@@ -969,6 +969,15 @@ static void prvar_access(node *np, FILE *fp, int freenode, int write)
               (void) fprintf(fp,",%s,%d))",np->lval->opcode==ick_TAIL?"tail":"hybrid",write);
               break;
             }
+            if (array_fact && native_fixed_shape(np->lval,(int)(array_fact-native_edges))) {
+              (void) fprintf(fp,"(/* proved snapshot-free */ /* proved fixed shape */ ICK_FIXED_ACCESS(%s,%s[%lu],",
+                  np->lval->opcode==ick_TAIL?"ick_TAIL":"ick_HYBRID",
+                  np->lval->opcode==ick_TAIL?"ick_tails":"ick_hybrids",np->lval->constant);
+              prexpr(idx,fp,freenode);
+              (void) fprintf(fp,",%s,%d,%luU))",np->lval->opcode==ick_TAIL?"tail":"hybrid",write,
+                 native_fixed_shape(np->lval,(int)(array_fact-native_edges)));
+              break;
+            }
             if (native_unique_array(np->lval)) {
               (void) fprintf(fp,"(/* proved snapshot-free */ ICK_UNIQUE_ARRAY_ACCESS(");
               prvar(np->lval,fp,freenode);

@@ -32,6 +32,7 @@ extern const char **enablers; /* AIS: so that there can be an element before the
 			         -1, just to cause a bit more confusion) */
 extern const assoc vartypes[];
 
+extern unsigned long native_fixed_shape(const node *a,int site);
 extern bool native_induction_bounds(const node *a,const node *v,int site);
 extern bool native_loop_bounds(const node *a,const node *v,int site);
 extern bool native_unique_array(const node *v);

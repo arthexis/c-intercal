@@ -1455,6 +1455,12 @@ static int native_affine(const node *v,const struct native_flow_edge *e,
   else {if (a!=b && c!=d) return 0;*lo=a*c;*hi=b*d;}
   return *hi<=65535UL;
 }
+unsigned long native_fixed_shape(const node *a,int site)
+{
+  if (!native_edges || site<loop_start || !native_unique_array(a) ||
+      a->constant>=65536UL) return 0;
+  return loop_shape[a->opcode==ick_HYBRID][a->constant];
+}
 bool native_induction_bounds(const node *a,const node *v,int site)
 {
   unsigned long lo,hi;
@@ -2239,7 +2245,12 @@ static void generate_code(FILE *ifp, FILE *ofp,
                 "#else\n#define ICK_LOOP_ACCESS(type,a,v,member,write) (&(a).data.member[(v)-1])\n#endif\n"
                "#if defined(ICK_DISABLE_INDUCTION) || defined(ICK_DISABLE_LOOP_BOUNDS) || defined(ICK_DISABLE_UNIQUE_ARRAY)\n"
                "#define ICK_INDUCTION_ACCESS(type,a,v,member,write) ICK_UNIQUE_ARRAY_ACCESS(type,&(a),v,write)\n"
-               "#else\n#define ICK_INDUCTION_ACCESS(type,a,v,member,write) (&(a).data.member[(v)-1])\n#endif\n");
+                "#else\n#define ICK_INDUCTION_ACCESS(type,a,v,member,write) (&(a).data.member[(v)-1])\n#endif\n"
+               "#if defined(__GNUC__) && !defined(ICK_DISABLE_INDUCTION) && !defined(ICK_DISABLE_UNIQUE_ARRAY)\n"
+               "static __inline__ unsigned ick_fixed_index(unsigned v,unsigned limit) {"
+               "if (!v || v>limit) ick_lose(IE241,ick_lineno,(const char*)0); return v-1; }\n"
+               "#define ICK_FIXED_ACCESS(type,a,v,member,write,limit) (&(a).data.member[ick_fixed_index(v,limit)])\n"
+               "#else\n#define ICK_FIXED_ACCESS(type,a,v,member,write,limit) ICK_UNIQUE_ARRAY_ACCESS(type,&(a),v,write)\n#endif\n");
 	   if(opoverused)
 	     emitslatproto(ofp);
 	   break;
