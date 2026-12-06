@@ -938,6 +938,14 @@ static void prvar_access(node *np, FILE *fp, int freenode, int write)
                     np->lval->opcode==ick_TAIL?"tail":"hybrid");
               break;
             }
+            if (native_unique_array(np->lval)) {
+              (void) fprintf(fp,"(/* proved snapshot-free */ ICK_UNIQUE_ARRAY_ACCESS(");
+              prvar(np->lval,fp,freenode);
+              (void) fprintf(fp,", (unsigned int)(");
+              prexpr(idx,fp,freenode);
+              (void) fprintf(fp,"), %d))",write);
+              break;
+            }
             if (write && !native_small_array(np->lval) &&
                 (idx->opcode==MESH || idx->opcode==MESH32) &&
                 idx->constant>0 && idx->constant<=262144UL/

@@ -813,6 +813,14 @@ void *ick_aref1_literal(unsigned int type, ick_array *a, unsigned int v,
   return type==ick_TAIL?(void*)(a->data.tail+v-1):(void*)(a->data.hybrid+v-1);
 }
 
+void *ick_aref1_unique(unsigned int type, ick_array *a, unsigned int v, int write)
+{
+  (void)write;
+  if (a->rank!=1 || !v || (size_t)v>a->dims[0])
+    ick_lose(IE241,ick_lineno,(const char*)NULL);
+  return type==ick_TAIL?(void*)(a->data.tail+v-1):(void*)(a->data.hybrid+v-1);
+}
+
 /* Compiler proved all possible shapes below page eligibility. */
 void *ick_aref1_small(unsigned int type, ick_array *a, unsigned int v, int write)
 {
