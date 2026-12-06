@@ -1,0 +1,95 @@
+{
+  "architecture": "aarch64",
+  "iterations": 500000,
+  "elements": 256,
+  "results": [
+    {
+      "mode": "eager",
+      "samples": [
+        {
+          "wall_ns": 40156936,
+          "max_rss_kib": 1432,
+          "cpu_seconds": 0.040065
+        },
+        {
+          "wall_ns": 40197845,
+          "max_rss_kib": 1432,
+          "cpu_seconds": 0.040106
+        },
+        {
+          "wall_ns": 40174239,
+          "max_rss_kib": 1432,
+          "cpu_seconds": 0.040081
+        }
+      ],
+      "median_cpu_seconds": 0.040081,
+      "median_rss_kib": 1432
+    },
+    {
+      "mode": "cow",
+      "samples": [
+        {
+          "wall_ns": 49000265,
+          "max_rss_kib": 1368,
+          "cpu_seconds": 0.048907
+        },
+        {
+          "wall_ns": 49188937,
+          "max_rss_kib": 1432,
+          "cpu_seconds": 0.049096
+        },
+        {
+          "wall_ns": 49159011,
+          "max_rss_kib": 1432,
+          "cpu_seconds": 0.049068
+        }
+      ],
+      "median_cpu_seconds": 0.049068,
+      "median_rss_kib": 1432
+    },
+    {
+      "mode": "adaptive",
+      "samples": [
+        {
+          "wall_ns": 36925829,
+          "max_rss_kib": 1368,
+          "cpu_seconds": 0.036827
+        },
+        {
+          "wall_ns": 36887111,
+          "max_rss_kib": 1432,
+          "cpu_seconds": 0.036782
+        },
+        {
+          "wall_ns": 36902454,
+          "max_rss_kib": 1432,
+          "cpu_seconds": 0.036784
+        }
+      ],
+      "median_cpu_seconds": 0.036784,
+      "median_rss_kib": 1432
+    },
+    {
+      "mode": "auto",
+      "samples": [
+        {
+          "wall_ns": 42175019,
+          "max_rss_kib": 1428,
+          "cpu_seconds": 0.042087
+        },
+        {
+          "wall_ns": 42235305,
+          "max_rss_kib": 1432,
+          "cpu_seconds": 0.04214
+        },
+        {
+          "wall_ns": 42178604,
+          "max_rss_kib": 1432,
+          "cpu_seconds": 0.042092
+        }
+      ],
+      "median_cpu_seconds": 0.042092,
+      "median_rss_kib": 1432
+    }
+  ]
+}
