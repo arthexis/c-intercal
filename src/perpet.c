@@ -864,6 +864,42 @@ static bool native_flow_ordinary(const tuple *t)
   return !t->optversion && !t->ncomefrom && !t->abstainable &&
          !t->initabstain && t->exechance==100 && !t->maybe;
 }
+/* All possible dimension assignments in the closed graph are examined.
+ * RETRIEVE can only restore shapes originating from those assignments.
+ * Unknown or multidimensional shapes deliberately reject this proof. */
+static unsigned char native_small[2][65536];
+static int native_has_large;
+bool native_small_array(const node *v)
+{
+  return native_flow_prefix && !opoverused && v &&
+    (v->opcode==ick_TAIL || v->opcode==ick_HYBRID) &&
+    v->constant<65536UL && native_small[v->opcode==ick_HYBRID][v->constant];
+}
+static void native_array_analyse(void)
+{
+  int i;
+  tuple *t;
+  memset(native_small,1,sizeof native_small);
+  native_has_large=1;
+  if (!native_flow_prefix || opoverused || ntails>65536 || nhybrids>65536) {
+    memset(native_small,0,sizeof native_small); return;
+  }
+  for (t=tuples;t->type;++t) if (t->type==RESIZE) {
+    node *v=t->u.node->lval,*d=t->u.node->rval;
+    if (!v || v->constant>=65536UL ||
+        (v->opcode!=ick_TAIL && v->opcode!=ick_HYBRID)) {
+      memset(native_small,0,sizeof native_small); return;
+    }
+    if (!d || d->rval || !d->lval ||
+        (d->lval->opcode!=MESH && d->lval->opcode!=MESH32) ||
+        !d->lval->constant ||
+        d->lval->constant>=32768UL/(v->opcode==ick_TAIL?2:4))
+      native_small[v->opcode==ick_HYBRID][v->constant]=0;
+  }
+  native_has_large=0;
+  for (i=0;i<ntails;++i) if (!native_small[0][i]) native_has_large=1;
+  for (i=0;i<nhybrids;++i) if (!native_small[1][i]) native_has_large=1;
+}
 static void native_flow_analyse(void)
 {
   int i, n=native_flow_prefix;
@@ -963,6 +999,7 @@ static void run_optimiser(void)
 
   /* AIS: perform flow optimizations */
   if (flowoptimize) optimizef();
+  native_array_analyse();
   native_flow_analyse();
 }
 
@@ -1633,8 +1670,14 @@ static void generate_code(FILE *ifp, FILE *ofp,
 				temp,temp,temp,temp);
 	     }
 	   }
-	   if (native_flow_prefix && !opoverused && (ntails || nhybrids))
-     fprintf(ofp,"#ifndef ICK_DISABLE_ARRAY_COW\n    ick_array_adaptive_enable();\n#if defined(ICK_AUTO_ARRAY_STORAGE)\n    ick_array_auto_enable();\n#elif defined(ICK_EXPERIMENTAL_PAGES)\n    ick_array_pages_enable();\n#endif\n#endif\n");
+	   if (native_flow_prefix && !opoverused && (ntails || nhybrids)) {
+     fprintf(ofp,"#ifndef ICK_DISABLE_ARRAY_COW\n    ick_array_adaptive_enable();\n");
+     if (native_has_large)
+       fprintf(ofp,"#if defined(ICK_AUTO_ARRAY_STORAGE)\n    ick_array_auto_enable();\n#elif defined(ICK_EXPERIMENTAL_PAGES)\n    ick_array_pages_enable();\n#endif\n");
+     else
+       fprintf(ofp,"/* all array shapes below page threshold */\n");
+     fprintf(ofp,"#endif\n");
+   }
    if (ntails&&!pickcompile)
 	   {
 	     (void) fprintf(ofp,
