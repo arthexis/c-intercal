@@ -1,0 +1,36 @@
+name: WebAssembly prototype
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  wasm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sudo apt-get update && sudo apt-get install -y emscripten clang-18 llvm-18
+      - run: ci/build.sh "$RUNNER_TEMP/build" > "$RUNNER_TEMP/build.log" 2>&1 || { tail -80 "$RUNNER_TEMP/build.log"; exit 1; }
+      - name: Verified browser C compiler sysroot
+        run: |
+          cd "$RUNNER_TEMP"
+          npm pack --ignore-scripts browsercc@0.1.1
+          echo 'zKSm2b10XjqRBPkY67rS5FK+YgcXd5CH2GRVwyK2+f7EOQRmHR0IN2lQCvJZQfTytSFbwFmlIpZaxSMFcE+jxw==' | base64 -d > expected.sha512
+          openssl dgst -sha512 -binary browsercc-0.1.1.tgz > actual.sha512
+          cmp expected.sha512 actual.sha512
+          tar -xOf browsercc-0.1.1.tgz package/dist/sysroot.tar > sysroot.tar
+      - name: Build and test real compiler in WASM
+        run: |
+          wasm/build.sh "$RUNNER_TEMP/build/candidate" "$RUNNER_TEMP/sysroot.tar" "$RUNNER_TEMP/wasm"
+          cp wasm/emitter-test.mjs "$RUNNER_TEMP/wasm/"
+          node "$RUNNER_TEMP/wasm/emitter-test.mjs"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: intercal-wasm
+          path: |
+            ${{ runner.temp }}/wasm/ick.*
+            ${{ runner.temp }}/wasm/runtime/
