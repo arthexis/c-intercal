@@ -953,6 +953,16 @@ static void prvar_access(node *np, FILE *fp, int freenode, int write)
               (void) fprintf(fp,",%luU,%luU))",idx->constant,small?1UL:page);
               break;
             }
+            if (array_fact && array_fact->overflow_range &&
+                native_induction_bounds(np->lval,idx,(int)(array_fact-native_edges))) {
+              fprintf(fp,"(/* proved snapshot-free */ /* proved overflow induction bounds */ ICK_OVERFLOW_ACCESS(%s,%s[%lu],",
+                np->lval->opcode==ick_TAIL?"ick_TAIL":"ick_HYBRID",
+                np->lval->opcode==ick_TAIL?"ick_tails":"ick_hybrids",np->lval->constant);
+              prexpr(idx,fp,freenode);
+              fprintf(fp,",%s,%d,%luU))",np->lval->opcode==ick_TAIL?"tail":"hybrid",write,
+                native_fixed_shape(np->lval,(int)(array_fact-native_edges)));
+              break;
+            }
             if (array_fact && native_induction_bounds(np->lval,idx,(int)(array_fact-native_edges))) {
               (void) fprintf(fp,"(/* proved snapshot-free */ /* proved affine induction bounds */ ICK_INDUCTION_ACCESS(%s,%s[%lu],",
                   np->lval->opcode==ick_TAIL?"ick_TAIL":"ick_HYBRID",

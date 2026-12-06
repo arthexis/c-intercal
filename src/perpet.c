@@ -1504,8 +1504,10 @@ static void native_fusion_analyse(void)
   for (i=0;i+4<native_flow_prefix;++i) {
     tuple *t=tuples+i,*u=t+1,*v=t+2,*w=t+3;
     node *x,*y,*z;
-    unsigned int label=v->u.target;
-    if (t->type!=GETS || u->type!=GETS || v->type!=NEXT || w->type!=GETS ||
+    unsigned int label;
+    if (t->type!=GETS || u->type!=GETS || v->type!=NEXT || w->type!=GETS) continue;
+    label=v->u.target;
+    if (
         (label!=1000 && label!=1009 && label!=1010 &&
          label!=1030 && label!=1039 && label!=1040)) continue;
     if (!native_ext(t->u.node->lval,1) || !native_ext(u->u.node->lval,2) ||
@@ -1607,6 +1609,7 @@ static void native_overflow_induction(void)
       native_edges[j].induction_index=x->constant;
       native_edges[j].induction_lo=1;
       native_edges[j].induction_hi=65535UL;
+      native_edges[j].overflow_range=1;
     }
   }
 }
@@ -2368,7 +2371,10 @@ static void generate_code(FILE *ifp, FILE *ofp,
                "static __inline__ unsigned ick_fixed_index(unsigned v,unsigned limit) {"
                "if (!v || v>limit) ick_lose(IE241,ick_lineno,(const char*)0); return v-1; }\n"
                "#define ICK_FIXED_ACCESS(type,a,v,member,write,limit) (&(a).data.member[ick_fixed_index(v,limit)])\n"
-               "#else\n#define ICK_FIXED_ACCESS(type,a,v,member,write,limit) ICK_UNIQUE_ARRAY_ACCESS(type,&(a),v,write)\n#endif\n");
+                "#else\n#define ICK_FIXED_ACCESS(type,a,v,member,write,limit) ICK_UNIQUE_ARRAY_ACCESS(type,&(a),v,write)\n#endif\n"
+               "#if defined(ICK_DISABLE_FUSION) || defined(ICK_DISABLE_INDUCTION) || defined(ICK_DISABLE_LOOP_BOUNDS) || defined(ICK_DISABLE_UNIQUE_ARRAY)\n"
+               "#define ICK_OVERFLOW_ACCESS(type,a,v,member,write,limit) ICK_FIXED_ACCESS(type,a,v,member,write,limit)\n"
+               "#else\n#define ICK_OVERFLOW_ACCESS(type,a,v,member,write,limit) (&(a).data.member[(v)-1])\n#endif\n");
 	   if(opoverused)
 	     emitslatproto(ofp);
 	   break;
