@@ -2115,6 +2115,39 @@ void emit(tuple *tn, FILE *fp)
 	break;
 
     case NEXT:
+      /* A whole-program eligibility pass has established that these
+       * user calls cannot observe internal syslib effects. Keep the
+       * original NEXT and body for resource/ignore/trace fallback. */
+      if (native_arithmetic_prefix > 0 &&
+          tn-tuples < native_arithmetic_prefix && !tn->optversion &&
+          (tn->u.target == 1009 || tn->u.target == 1010)) {
+        atom *v;
+        unsigned long ix[6];
+        unsigned int found=0, j;
+        for (v=oblist; v<obdex; ++v)
+          if (v->type==ick_ONESPOT && v->extindex>=1 && v->extindex<=6) {
+            ix[v->extindex-1]=v->intindex;
+            found |= 1U << (v->extindex-1);
+          }
+        if (found==63) {
+          (void) fprintf(fp, "\t/* guarded native syslib %u */\n"
+             "\tif (!ick_printflow && ick_nextindex>=0 && "
+             "ick_nextindex<=ick_MAXNEXT-16",tn->u.target);
+          for (j=0;j<6;++j)
+            (void) fprintf(fp," && !ick_oneforget[%lu]",ix[j]);
+          (void) fputs(") {\n",fp);
+          if (tn->u.target==1009)
+            (void) fprintf(fp,"\tunsigned long sum=(unsigned long)ick_onespots[%lu]+ick_onespots[%lu];\n"
+                 "\tick_onespots[%lu]=(ick_type16)sum;\n"
+                 "\tick_onespots[%lu]=sum>65535UL?2:1;\n",ix[0],ix[1],ix[2],ix[3]);
+          else
+            (void) fprintf(fp,"\tick_onespots[%lu]=(ick_type16)(ick_onespots[%lu]-ick_onespots[%lu]);\n",
+                 ix[2],ix[0],ix[1]);
+          (void) fprintf(fp,"\t} else {ick_pushnext(%d); goto L%u;}} case %d:;{;\n",
+            (int)(tn-tuples+1),tn->u.target,(int)(tn-tuples+1));
+          break;
+        }
+      }
       /* AIS: if using ickec, use its features for the next */
       if(useickec)
       {
