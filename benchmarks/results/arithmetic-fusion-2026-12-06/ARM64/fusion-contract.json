@@ -1,0 +1,268 @@
+[
+  {
+    "case": "registers-1000-0-0",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1000-1-65535",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 0
+  },
+  {
+    "case": "registers-1000-65535-1",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 0
+  },
+  {
+    "case": "registers-1000-65535-65535",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 0
+  },
+  {
+    "case": "registers-1000-42-13",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1009-0-0",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1009-1-65535",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1009-65535-1",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1009-65535-65535",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1009-42-13",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1010-0-0",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1010-1-65535",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1010-65535-1",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1010-65535-65535",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1010-42-13",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1030-0-0",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1030-1-65535",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1030-65535-1",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1030-65535-65535",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 0
+  },
+  {
+    "case": "registers-1030-42-13",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1039-0-0",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1039-1-65535",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1039-65535-1",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1039-65535-65535",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1039-42-13",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1040-0-0",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1040-1-65535",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1040-65535-1",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1040-65535-65535",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1040-42-13",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "sieve-full",
+    "sites": 6,
+    "ranges": 1,
+    "exit": 0,
+    "lines": 6542
+  },
+  {
+    "case": "sieve-small",
+    "sites": 6,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 54
+  },
+  {
+    "case": "zero-prime",
+    "sites": 6,
+    "ranges": 0,
+    "exit": 241,
+    "lines": 0
+  },
+  {
+    "case": "wrong-flag",
+    "sites": 6,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 65292
+  },
+  {
+    "case": "postwrap-read",
+    "sites": 6,
+    "ranges": 0,
+    "exit": 241,
+    "lines": 0
+  },
+  {
+    "case": "deep-stack",
+    "sites": 0,
+    "ranges": 0,
+    "exit": 123,
+    "lines": 0
+  },
+  {
+    "case": "alternate-label",
+    "sites": 0,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "alias",
+    "sites": 0,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 1
+  }
+]

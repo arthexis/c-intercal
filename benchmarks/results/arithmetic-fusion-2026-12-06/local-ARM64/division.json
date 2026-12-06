@@ -1,0 +1,51 @@
+[
+  {
+    "case": "registers-1040-0-0",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1040-1-65535",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1040-65535-1",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1040-65535-65535",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "registers-1040-42-13",
+    "sites": 1,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 7
+  },
+  {
+    "case": "alternate-label",
+    "sites": 0,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 1
+  },
+  {
+    "case": "alias",
+    "sites": 0,
+    "ranges": 0,
+    "exit": 0,
+    "lines": 1
+  }
+]
