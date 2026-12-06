@@ -43,7 +43,7 @@ LICENSE TERMS
 int emitlineno;   /* line number for errors encountered during emit */
 
 /*@-exportlocal@*/ /* the parser uses this */
-bool mark112 = 0; /* AIS: Mark the ick_next generated tuple for W112 */
+int mark112 = 0; /* AIS: Mark the ick_next generated tuple for W112 */
 /*@=exportlocal@*/
 
 /* AIS: From perpet.c */
@@ -1960,7 +1960,7 @@ void emit(tuple *tn, FILE *fp)
     array_fact = native_edges && tn-tuples<native_flow_prefix ? native_edges+(tn-tuples) : NULL;
     /* Direct edges enter before all code for the destination tuple.
      * Keep the original case/label entry points for stock fallback. */
-    if (native_edges && tn-tuples<native_flow_prefix)
+    if (array_fact && array_fact->direct_entry)
       (void) fprintf(fp,"NF%d:;\n",(int)(tn-tuples));
 
     /* grind out label and source dump */

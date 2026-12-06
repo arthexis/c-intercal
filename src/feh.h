@@ -44,6 +44,7 @@ extern bool native_unbound_index(int type,unsigned long index);
 extern bool native_plain_scalar(const node *np);
 struct native_flow_edge {
   int kind, dest, opcode;
+  unsigned char direct_entry;
   int safe_overflow, shallow, binary_branch, dead_store;
   int induction_type, induction_overflow;
   unsigned int fusion_label;

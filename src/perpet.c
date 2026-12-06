@@ -1653,6 +1653,20 @@ static void run_optimiser(void)
   native_dead_store_analyse();
   native_fusion_analyse();
   native_overflow_induction();
+  /* Emit only labels referenced by a native edge, including optional
+   * fusion and forced-fallback configurations. Original L/case labels
+   * are independent and must not be removed. */
+  if (native_edges) {
+    int i,n=native_flow_prefix;
+    for (i=0;i<n;++i) {
+      struct native_flow_edge *e=native_edges+i;
+      if ((e->kind==1 || e->kind==3 || e->kind==4) &&
+          e->dest>=0 && e->dest<n) native_edges[e->dest].direct_entry=1;
+      if ((e->kind==2 || e->kind==3) && i+1<n)
+        native_edges[i+1].direct_entry=1;
+      if (e->fusion_label && i+4<n) native_edges[i+4].direct_entry=1;
+    }
+  }
 }
 
 
