@@ -121,7 +121,14 @@ extern void ick_setclcsemantics(bool mode); /* AIS */
 extern void ick_pout(unsigned int val);
 extern void ick_array_cow_enable(void);
 extern void ick_array_adaptive_enable(void);
+extern void ick_array_pages_enable(void);
 extern void *ick_aref1(unsigned int type, ick_array *a, unsigned int v, int write);
+/* Generated code only: literal bounds proved by compiler. */
+#ifdef ICK_EXPERIMENTAL_PAGES
+#define ICK_PROVEN_ARRAY_READ(type,a,idx,member) ick_aref1(type,&(a),(idx)+1,0)
+#else
+#define ICK_PROVEN_ARRAY_READ(type,a,idx,member) (&(a).data.member[idx])
+#endif
 extern void ick_binin(unsigned int type, ick_array *a, bool forget);
 extern void ick_binout(unsigned int type, const ick_array *a);
 extern unsigned int ick_assign(char *dest, unsigned int type, bool forget,

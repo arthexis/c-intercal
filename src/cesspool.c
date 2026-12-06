@@ -446,6 +446,8 @@ static struct shared_array **shared_find(size_t *dims)
   while (*p && (*p)->dims!=dims) p=&(*p)->next;
   return p;
 }
+#include "array-pages.h"
+
 static int array_share(const ick_array *a,unsigned int type,unsigned int index)
 {
   struct shared_array **p,*entry;
@@ -496,7 +498,7 @@ static int array_unshare(const ick_array *a)
 }
 static void array_release(unsigned int type, ick_array *a)
 {
-  if (!a->rank || array_unshare(a)) return;
+  if (!a->rank || page_release(a) || array_unshare(a)) return;
   free(a->dims);
   if (type==ick_TAIL) free(a->data.tail);
   else free(a->data.hybrid);
@@ -506,6 +508,7 @@ static void array_detach(unsigned int type, ick_array *a)
   size_t bytes,prod=1,*dims;
   void *data;
   unsigned i;
+  page_materialize(type,a);
   if (!array_cow || !a->rank || !a->dims || !*shared_find(a->dims)) return;
   bytes=type==ick_TAIL?sizeof(ick_type16):sizeof(ick_type32);
   for (i=0;i<a->rank;++i) prod*=a->dims[i];
@@ -672,6 +675,7 @@ void ick_binout(unsigned int type, const ick_array *a)
 
   if(!ick_cesspoolout) ick_cesspoolout=stdout; /* AIS */
 
+  page_materialize(type,(ick_array*)a);
   if(ick_clcsem) {clcbinout(type, a); return;} /* AIS */
 
   for (i = 0 ; i < a->dims[0] ; i++) {
@@ -774,8 +778,11 @@ unsigned int ick_assign(char *dest, unsigned int type, bool forget,
 /* Fixed-arity rank-one access; no varargs or rank loop. */
 void *ick_aref1(unsigned int type, ick_array *a, unsigned int v, int write)
 {
+  void *page;
   if (a->rank!=1 || !v || (size_t)v>a->dims[0])
     ick_lose(IE241,ick_lineno,(const char*)NULL);
+  page=page_access(type,a,v-1,write);
+  if (page) return page;
   if (write) array_detach(type,a);
   return type==ick_TAIL?(void*)(a->data.tail+v-1):(void*)(a->data.hybrid+v-1);
 }
@@ -947,6 +954,8 @@ void ick_stash(unsigned int type, unsigned int index, void *from, ick_overop* oo
     unsigned int i;
     ick_first->save.a = array_cow==2 && !array_uncached(type,index) && descriptor_cached ? descriptor_cache[--descriptor_cached] : (ick_array*)malloc(sizeof(ick_array));
     if (ick_first->save.a == NULL) ick_lose(IE222, ick_lineno, (const char *)NULL);
+    if (page_snapshot(type,a,ick_first->save.a)) return;
+    page_materialize(type,a);
     if (array_share(a,type,index)) { *ick_first->save.a=*a; return; }
     ick_first->save.a->rank = a->rank;
     ick_first->save.a->dims = malloc(a->rank * sizeof(*(ick_first->save.a->dims)));

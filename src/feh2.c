@@ -930,10 +930,11 @@ static void prvar_access(node *np, FILE *fp, int freenode, int write)
                 array_fact->array_index==np->lval->constant &&
                 (idx->opcode==MESH || idx->opcode==MESH32) &&
                 idx->constant>0 && idx->constant<=array_fact->array_limit) {
-              (void) fprintf(fp,"(/* proven array bounds */ &%s[%lu].data.%s[%lu])",
+              (void) fprintf(fp,"(/* proven array bounds */ ICK_PROVEN_ARRAY_READ(%s,%s[%lu],%lu,%s))",
+                    np->lval->opcode==ick_TAIL?"ick_TAIL":"ick_HYBRID",
                     np->lval->opcode==ick_TAIL?"ick_tails":"ick_hybrids",
-                    np->lval->constant,np->lval->opcode==ick_TAIL?"tail":"hybrid",
-                    idx->constant-1);
+                    np->lval->constant,idx->constant-1,
+                    np->lval->opcode==ick_TAIL?"tail":"hybrid");
               break;
             }
             (void) fprintf(fp,"ick_aref1(");

@@ -1,0 +1,136 @@
+/* Experimental page backing for closed INTERCAL programs.
+ * GPL-2.0-or-later. Included by cesspool.c after whole-buffer helpers.
+ * A descriptor's dims identifies its private page table. A page table
+ * owns one ref per page. The public descriptor ABI is unchanged. */
+#define ICK_PAGE_BYTES 4096U
+struct ick_page { size_t refs; union { unsigned char bytes[ICK_PAGE_BYTES]; ick_type16 tail[ICK_PAGE_BYTES/sizeof(ick_type16)]; ick_type32 hybrid[ICK_PAGE_BYTES/sizeof(ick_type32)]; } data; };
+struct ick_page_table {
+  struct ick_page_table *next;
+  size_t *dims;
+  size_t count,bytes;
+  struct ick_page *pages[];
+};
+static int array_pages;
+static struct ick_page_table *page_tables[256];
+void ick_array_pages_enable(void) { if (array_cow==2) array_pages=1; }
+static struct ick_page_table **page_find(const ick_array *a)
+{
+  struct ick_page_table **p=page_tables+(((size_t)a->dims/sizeof(size_t))%256U);
+  while (*p && (*p)->dims!=a->dims) p=&(*p)->next;
+  return p;
+}
+static struct ick_page *page_new(void)
+{
+  struct ick_page *p=malloc(sizeof *p);
+  if (p) p->refs=1;
+  return p;
+}
+static struct ick_page_table *page_table_new(size_t *dims,size_t bytes)
+{
+  size_t count=(bytes-1)/ICK_PAGE_BYTES+1;
+  struct ick_page_table *t;
+  if (count>(SIZE_MAX-sizeof *t)/sizeof(struct ick_page *)) return NULL;
+  t=malloc(sizeof *t+count*sizeof *t->pages);
+  if (!t) return NULL;
+  t->dims=dims; t->count=count; t->bytes=bytes;
+  return t;
+}
+static void page_register(ick_array *a,struct ick_page_table *t)
+{
+  struct ick_page_table **p=page_find(a);
+  t->next=*p; *p=t; a->data.tail=NULL;
+}
+static int page_release(ick_array *a)
+{
+  struct ick_page_table **p,*t;
+  size_t i;
+  if (!array_pages || !a->rank || !a->dims) return 0;
+  p=page_find(a); t=*p;
+  if (!t) return 0;
+  *p=t->next;
+  for (i=0;i<t->count;++i) if (!--t->pages[i]->refs) free(t->pages[i]);
+  free(t); free(a->dims); return 1;
+}
+/* Conversion occurs only with unique contiguous backing. On resource
+ * failure leave the original descriptor unchanged. */
+static int page_convert(unsigned type,ick_array *a)
+{
+  size_t width=type==ick_TAIL?sizeof(ick_type16):sizeof(ick_type32);
+  size_t bytes,i,n;
+  unsigned char *data;
+  struct ick_page_table *t;
+  if (!array_pages || a->rank!=1 || !a->dims ||
+      a->dims[0]>SIZE_MAX/width || a->dims[0]>INT_MAX) return 0;
+  bytes=a->dims[0]*width;
+  if (bytes<32768 || *shared_find(a->dims)) return 0;
+  if (*page_find(a)) return 1;
+  t=page_table_new(a->dims,bytes); if (!t) return 0;
+  data=type==ick_TAIL?(unsigned char*)a->data.tail:(unsigned char*)a->data.hybrid;
+  for (i=0;i<t->count;++i) {
+    t->pages[i]=page_new();
+    if (!t->pages[i]) {
+      while (i) free(t->pages[--i]);
+      free(t); return 0;
+    }
+    n=bytes-i*ICK_PAGE_BYTES; if (n>ICK_PAGE_BYTES) n=ICK_PAGE_BYTES;
+    memcpy(t->pages[i]->data.bytes,data+i*ICK_PAGE_BYTES,n);
+  }
+  free(data); page_register(a,t); return 1;
+}
+static int page_snapshot(unsigned type,ick_array *a,ick_array *saved)
+{
+  struct ick_page_table *t,*copy;
+  size_t i,*dims;
+  if (!array_pages || !a->rank || !a->dims) return 0;
+  t=*page_find(a);
+  if (!t) {
+    if (!page_convert(type,a)) return 0;
+    t=*page_find(a);
+  }
+  for (i=0;i<t->count;++i) if (t->pages[i]->refs==SIZE_MAX) return 0;
+  dims=malloc(sizeof *dims); if (!dims) return 0;
+  *dims=*a->dims;
+  copy=page_table_new(dims,t->bytes);
+  if (!copy) { free(dims); return 0; }
+  for (i=0;i<t->count;++i) { copy->pages[i]=t->pages[i]; ++copy->pages[i]->refs; }
+  saved->rank=1; saved->dims=dims; page_register(saved,copy); return 1;
+}
+/* Contiguous fallback for consumers of a raw array pointer. Preserve
+ * dimensions and snapshot owners while releasing only this page table. */
+static void page_materialize(unsigned type,ick_array *a)
+{
+  struct ick_page_table **p,*t;
+  unsigned char *data;
+  size_t i,n;
+  if (!array_pages || !a->rank || !a->dims) return;
+  p=page_find(a); t=*p; if (!t) return;
+  data=malloc(t->bytes);
+  if (!data) ick_lose(IE241,ick_lineno,(const char*)NULL);
+  for (i=0;i<t->count;++i) {
+    n=t->bytes-i*ICK_PAGE_BYTES; if (n>ICK_PAGE_BYTES) n=ICK_PAGE_BYTES;
+    memcpy(data+i*ICK_PAGE_BYTES,t->pages[i]->data.bytes,n);
+    if (!--t->pages[i]->refs) free(t->pages[i]);
+  }
+  *p=t->next; free(t);
+  if (type==ick_TAIL) a->data.tail=(ick_type16*)data;
+  else a->data.hybrid=(ick_type32*)data;
+}
+static void *page_access(unsigned type,ick_array *a,size_t index,int write)
+{
+  struct ick_page_table *t;
+  struct ick_page *p,*q;
+  size_t width=type==ick_TAIL?sizeof(ick_type16):sizeof(ick_type32);
+  size_t offset,k;
+  if (!array_pages || !a->rank || !a->dims) return NULL;
+  t=*page_find(a); if (!t) return NULL;
+  offset=index*width; k=offset/ICK_PAGE_BYTES; offset%=ICK_PAGE_BYTES;
+  p=t->pages[k];
+  if (write && p->refs>1) {
+    q=page_new();
+    if (!q) ick_lose(IE241,ick_lineno,(const char*)NULL);
+    memcpy(q->data.bytes,p->data.bytes,ICK_PAGE_BYTES);
+    --p->refs; t->pages[k]=p=q;
+  }
+  return type==ick_TAIL?(void*)&p->data.tail[offset/width]:
+                       (void*)&p->data.hybrid[offset/width];
+}
