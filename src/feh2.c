@@ -2114,13 +2114,14 @@ void emit(tuple *tn, FILE *fp)
        * admission proof excludes IGNORE and all binding of the target.
        * Only literal or plain scalar RHS of known width is admitted. */
       np=tn->u.node;
-      if (native_plain_scalar(np->lval) &&
+      if (tn-tuples<native_arithmetic_prefix && native_plain_scalar(np->lval) &&
           ((np->rval->opcode==MESH && np->rval->constant<=65535UL) ||
            (np->lval->opcode==ick_TWOSPOT &&
               np->rval->opcode==MESH32 && np->rval->constant<=0xffffffffUL) ||
            (native_plain_scalar(np->rval) &&
               (np->lval->opcode==ick_TWOSPOT || np->rval->opcode==ick_ONESPOT)))) {
-        (void) fprintf(fp,"\t/* proved plain scalar transfer */ ");
+        (void) fprintf(fp,"\t/* proved plain scalar transfer */ if (!%s[%lu]) ",
+                      nameof(np->lval->opcode,forgetbits),np->lval->constant);
         prexpr(np->lval,fp,1);
         (void) fprintf(fp," = ");
         prexpr(np->rval,fp,1);
