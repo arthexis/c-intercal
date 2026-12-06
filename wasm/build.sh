@@ -12,15 +12,15 @@ cd "$tree"
 mkdir "$work/sysroot" "$work/data"
 tar -xf "$sysroot" -C "$work/sysroot"
 cp src/ick-wrap.c "$work/data/"
-cp pit/lib/*.i pit/lib/*.*i "$work/data/"
-emcc -O1 -fcommon -Wno-implicit-function-declaration -I. -Isrc \
+cp pit/lib/*.*i "$work/data/"
+emcc -O0 -fcommon -Wno-implicit-function-declaration -I. -Isrc \
   -DYYDEBUG -DICK_HAVE_STDINT_H=1 \
   '-DICKCSKELDIR="/ick-data"' '-DICKSYSDIR="/ick-data"' \
   src/feh2.c src/dekludge.c src/ick_lose.c src/fiddle.c src/perpet.c \
   src/uncommon.c parser.c lexer.c oilout*.c \
   -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=web,worker,node \
   -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=268435456 \
-  -sTOTAL_STACK=1048576 -sEXIT_RUNTIME=1 \
+  -sSTACK_SIZE=1048576 -sEXIT_RUNTIME=1 \
   -sEXPORTED_RUNTIME_METHODS=FS,callMain \
   --embed-file "$work/data@/ick-data" -o "$out/ick.mjs"
 mkdir -p "$out/runtime"
