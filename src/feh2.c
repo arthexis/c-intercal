@@ -2292,9 +2292,13 @@ void emit(tuple *tn, FILE *fp)
              "\tif (!ick_printflow && ick_nextindex>=0 && "
              "ick_nextindex<=ick_MAXNEXT-32",tn->u.target);
           for (j=0;j<6;++j)
-            (void) fprintf(fp," && !ick_oneforget[%lu]",ix[j]);
+            if (native_never_ignored(ick_ONESPOT,ix[j]))
+              (void) fprintf(fp," && ICK_DF_GUARD(!ick_oneforget[%lu])",ix[j]);
+            else (void) fprintf(fp," && !ick_oneforget[%lu]",ix[j]);
           for (j=0;j<5;++j)
-            (void) fprintf(fp," && !ick_twoforget[%lu]",tx[j]);
+            if (native_never_ignored(ick_TWOSPOT,tx[j]))
+              (void) fprintf(fp," && ICK_DF_GUARD(!ick_twoforget[%lu])",tx[j]);
+            else (void) fprintf(fp," && !ick_twoforget[%lu]",tx[j]);
           /* A binding may have been changed or restored at runtime.
            * Check actual metadata, not the last syntactic binding. */
           if (opoverused) {

@@ -975,6 +975,8 @@ static void native_register_analyse(void)
 static void native_register_declarations(FILE *fp)
 {
   int type,i;
+  if (native_arithmetic_prefix)
+    fprintf(fp,"#ifdef ICK_DISABLE_SCALAR_DATAFLOW\n#define ICK_DF_GUARD(x) (x)\n#else\n#define ICK_DF_GUARD(x) 1\n#endif\n");
   for (type=0;type<2;++type)
     for (i=0;i<(type?ntwospots:nonespots) && i<65536;++i)
       if (native_promoted[type][i])
