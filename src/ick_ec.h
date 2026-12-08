@@ -139,7 +139,7 @@ void id(void)					  \
   if(0)								 \
   {								 \
   ick_l1_ICK_EC_PP_1: ;						 \
-    if(ick_global_linelabel == (expr) && (expr) <= 65535)	 \
+    if(ick_global_linelabel == (expr) && ick_global_linelabel <= 65535)	 \
     {								 \
       if(ick_global_goto) ick_lose(ICK_IE555, -1, (char*)0);	 \
       ick_global_goto = ICK_EC_PP_3;				 \
@@ -158,7 +158,7 @@ void id(void)					  \
   if(0)								 \
   {								 \
   ick_l1_ICK_EC_PP_1: ;						 \
-    if(ick_global_linelabel == (expr) && (expr) <= 65535)	 \
+    if(ick_global_linelabel == (expr) && ick_global_linelabel <= 65535)	 \
       if(condition)						 \
       {								 \
 	if(ick_global_goto) ick_lose(ICK_IE555, lbl, (char*)0);	 \
@@ -175,7 +175,7 @@ void id(void)					  \
   if(0)								 \
   {								 \
   ick_l1_ICK_EC_PP_1: ;						 \
-    if(ick_global_linelabel == (expr) && (expr) <= 65535)	 \
+    if(ick_global_linelabel == (expr) && ick_global_linelabel <= 65535)	 \
     {								 \
       if(ick_global_goto) ick_lose(ICK_IE555, -1, (char*)0);	 \
       ick_global_goto = ICK_EC_PP_3;				 \
@@ -195,7 +195,7 @@ void id(void)					  \
   if(0)								 \
   {								 \
   ick_l1_ICK_EC_PP_1: ;						 \
-    if(ick_global_linelabel == (expr) && (expr) <= 65535)	 \
+    if(ick_global_linelabel == (expr) && ick_global_linelabel <= 65535)	 \
       if(condition)						 \
       {								 \
 	if(ick_global_goto) ick_lose(ICK_IE555, lbl, (char*)0);	 \
