@@ -22,6 +22,8 @@ jobs:
         run: python3 ci/syntax_metadata.py "$RUNNER_TEMP/build/candidate"
       - name: Concurrent private prelink contract
         run: python3 ci/private_prelink.py "$RUNNER_TEMP/build/candidate"
+      - name: External reverse-transfer regressions
+        run: python3 ci/reverse_transfer.py "$RUNNER_TEMP/build/candidate"
       - name: Upstream regression suite (pristine)
         run: |
           ci/regress.sh "$RUNNER_TEMP/build/stock" -b

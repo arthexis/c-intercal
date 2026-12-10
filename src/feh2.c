@@ -1985,6 +1985,27 @@ static void emit_guard(tuple *tn, FILE *fp)
   }
 }
 
+/* External reverse candidates execute their guard at the matching
+   suckpoint, not when the registration statement is traversed. */
+static bool external_reverse(tuple *tn)
+{
+  return useickec && (tn->type==COME_FROM || tn->type==NEXTFROMLABEL ||
+                      tn->type==COMPUCOME || tn->type==NEXTFROMEXPR);
+}
+
+static void emit_external_reverse_guard(tuple *tn, FILE *fp)
+{
+  if((tn->type==COME_FROM || tn->type==NEXTFROMLABEL) &&
+     tn->onceagainflag!=onceagain_NORMAL)
+  {
+    fprintf(fp,"    ick_oldabstain = ICKABSTAINED(%d);\n",(int)(tn-tuples));
+    fprintf(fp,"    ICKABSTAINED(%d) = %s;\n",(int)(tn-tuples),
+            tn->onceagainflag==onceagain_ONCE ?
+            "ick_oldabstain ? ick_oldabstain : 1" : "0");
+  }
+  emit_guard(tn,fp);
+}
+
 void emittextlines(FILE *fp)
 {
   int i=0; /* The first textline is line 1 */
@@ -2211,7 +2232,7 @@ void emit(tuple *tn, FILE *fp)
 
     /* emit conditional-execution prefixes */
     /* AIS: added the useickec condition */
-    if ((tn->type != COME_FROM && tn->type != NEXTFROMLABEL) || useickec)
+    if (tn->type != COME_FROM && tn->type != NEXTFROMLABEL && !external_reverse(tn))
 	emit_guard(tn, fp);
 
     /* now emit the code for the statement body */
@@ -2802,7 +2823,7 @@ void emit(tuple *tn, FILE *fp)
 	  fprintf(fp,"\t""ick_docomefromif(");
 	  prexpr(tn->u.node, fp, 1);
 	  fprintf(fp,",ick_lineno,({int i=0;");
-	  emit_guard(tn,fp); /* re-emit the guard */
+	  emit_external_reverse_guard(tn,fp);
 	  fprintf(fp,"i=1;};i;}));\n");
 	  break;
 	}
@@ -2811,7 +2832,7 @@ void emit(tuple *tn, FILE *fp)
 	  fprintf(fp,"\t""ick_donextfromif(");
 	  prexpr(tn->u.node, fp, 1);
 	  fprintf(fp,",ick_lineno,({int i=0;");
-	  emit_guard(tn,fp); /* re-emit the guard */
+	  emit_external_reverse_guard(tn,fp);
 	  fprintf(fp,"i=1;};i;}));\n");
 	  break;
 	}
@@ -3026,7 +3047,7 @@ void emit(tuple *tn, FILE *fp)
 	{
 	  fprintf(fp,"\t""ick_docomefromif(%uU,ick_lineno,({int i=0;",
 		  tn->u.target);
-	  emit_guard(tn,fp); /* re-emit the guard */
+	  emit_external_reverse_guard(tn,fp);
 	  fprintf(fp,"i=1;};i;}));\n");
 	  break;
 	}
@@ -3034,7 +3055,7 @@ void emit(tuple *tn, FILE *fp)
 	{
 	  fprintf(fp,"\t""ick_donextfromif(%uU,ick_lineno,({int i=0;",
 		  tn->u.target);
-	  emit_guard(tn,fp); /* re-emit the guard */
+	  emit_external_reverse_guard(tn,fp);
 	  fprintf(fp,"i=1;};i;}));\n");
 	  break;
 	}
@@ -3056,8 +3077,7 @@ void emit(tuple *tn, FILE *fp)
 	/*@-unreachable@*/ break; /*@=unreachable@*/
     }
 
-    if ((tn->type != COME_FROM && tn->type != NEXTFROMLABEL)
-	|| /*AIS*/ useickec)
+    if (tn->type != COME_FROM && tn->type != NEXTFROMLABEL && !external_reverse(tn))
 	(void) fprintf(fp, "    }\n");
 
  skipcomment:
@@ -3088,7 +3108,7 @@ void emit(tuple *tn, FILE *fp)
        at the place it's written in the program. */
     if (tn->onceagainflag != onceagain_NORMAL &&
 	tn->type != NEXT && tn->type != GO_BACK && tn->type != UNKNOWN &&
-	((tn->type != COME_FROM && tn->type != NEXTFROMLABEL) || useickec))
+	(tn->type != COME_FROM && tn->type != NEXTFROMLABEL))
     {
       /* See my comments against the NEXT code for more information.
 	 This code is placed here so COME FROM ... ONCE constructs work
