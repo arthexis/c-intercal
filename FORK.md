@@ -83,3 +83,14 @@ iterations stay on the ordinary path to materialize exit state.
 This experiment is off by default and does not issue a frontend cache
 receipt. The scan-region differential checks exercise independent masks,
 stride two, exit registers, out-of-bounds diagnostics and forced fallback.
+
+### Experimental strided marking
+
+With the native path enabled, set ICK_EXPERIMENTAL_MARK_LOOP=1 to
+lower an admitted flat, rank-one 16-bit strided store loop. It preserves
+the normal 1-based bounds check and copy-on-write detach at the first
+store, rejects strides or shapes that could wrap or fail mid-loop, and
+leaves the final iteration to the ordinary path. This experiment is
+independent of ICK_EXPERIMENTAL_SCAN_LOOP and defaults off. Use
+benchmarks/upstream/mark_region_bench.py for the startup-free ablation
+against C with identical layout, output checksum and workload.

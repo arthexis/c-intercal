@@ -1471,7 +1471,99 @@ static void native_scan_analyse(void)
     scan=native_scans+p;
     scan->index=idx->constant; scan->array=a->constant;
     scan->limit=limit->constant; scan->step=step;
-    scan->out_line=t[9].ick_lineno+1;
+    /* These ordinary statements use the next tuple's lexical line.
+     * Multiple statements can share a source line. */
+    scan->out_line=t[10].ick_lineno;
+  }
+}
+
+/* A top mask (binary select) tests an unsigned index against a power of
+ * two. Match the actual optimized tree rather than an incidental source
+ * spelling or the benchmark's particular limit. */
+static unsigned long native_mark_bound(const node *expr,const node *index)
+{
+  const node *and_expr;
+  unsigned long mask,bound,shift;
+  if (!expr || !expr->lval || !native_literal(expr->rval)) return 0;
+  if (expr->opcode==SELECT) {
+    if (!native_same(expr->lval,index)) return 0;
+    mask=expr->rval->constant;
+  } else {
+    if (expr->opcode!=C_RSHIFTBY || expr->rval->constant>=16) return 0;
+    shift=expr->rval->constant;
+    and_expr=expr->lval;
+    if (and_expr->opcode!=C_AND || !native_same(and_expr->lval,index) ||
+        !native_literal(and_expr->rval) ||
+        and_expr->rval->constant!=(65535UL ^ ((1UL<<shift)-1UL))) return 0;
+    mask=and_expr->rval->constant;
+  }
+  bound=(65535UL ^ mask)+1;
+  return bound>1 && bound<=32768UL && !(bound&(bound-1)) ? bound : 0;
+}
+
+static bool native_mark_requested(void)
+{
+  const char *opt=getenv("ICK_EXPERIMENTAL_MARK_LOOP");
+  return opt && !strcmp(opt,"1");
+}
+struct native_mark_region *native_marks;
+static void native_mark_analyse(void)
+{
+  int p,h,j,n=native_flow_prefix;
+  free(native_marks); native_marks=NULL;
+  if (!native_mark_requested() || !native_edges ||
+      !native_arithmetic_prefix || opoverused) return;
+  for (p=0;p<n;++p) {
+    struct native_flow_edge *entry=native_edges+p,*e;
+    struct native_mark_region *mark;
+    tuple *t;
+    node *access,*a,*index,*step,*value,*scratch,*flag;
+    unsigned long bound;
+    if (!entry->shallow || entry->kind!=1 || entry->dest!=p+2) continue;
+    h=entry->dest;
+    if (h+14>=n) continue;
+    e=native_edges+h; t=tuples+h;
+    for (j=0;j<14;++j) if (!native_flow_ordinary(t+j)) break;
+    if (j!=14 || t[0].type!=GETS || t[1].type!=GETS ||
+        t[2].type!=GETS || t[3].type!=NEXT || t[3].u.target!=1009 ||
+        t[4].type!=GETS || t[5].type!=GETS ||
+        !e[7].binary_branch || e[7].dest!=h+11 ||
+        e[8].kind!=1 || e[8].dest!=h+14 ||
+        e[11].kind!=1 || e[11].dest!=h) continue;
+    access=t[0].u.node->lval; value=t[0].u.node->rval;
+    if (!access || access->opcode!=SUB || !access->rval ||
+        access->rval->rval || !native_literal(value)) continue;
+    a=access->lval; index=access->rval->lval; step=t[2].u.node->rval;
+    if (!a || a->opcode!=ick_TAIL || !native_small_array(a) ||
+        !index || index->opcode!=ick_ONESPOT ||
+        !native_local(index->opcode,index->constant) ||
+        !step || step->opcode!=ick_ONESPOT ||
+        !native_local(step->opcode,step->constant) ||
+        native_same(index,step) ||
+        !native_ext(t[1].u.node->lval,1) ||
+        !native_same(t[1].u.node->rval,index) ||
+        !native_ext(t[2].u.node->lval,2) ||
+        !native_same(t[4].u.node->lval,index) ||
+        !native_ext(t[4].u.node->rval,3)) continue;
+    scratch=t[5].u.node->lval;
+    if (!native_same(scratch,native_branch_test(h+7)) ||
+        scratch->opcode!=ick_ONESPOT ||
+        !native_local(scratch->opcode,scratch->constant) ||
+        native_same(scratch,step) || native_same(scratch,index)) continue;
+    flag=t[6].u.node->lval;
+    if (flag->opcode!=ick_ONESPOT || !native_local(flag->opcode,flag->constant) ||
+        native_same(flag,step) || native_same(flag,index) ||
+        native_same(flag,scratch)) continue;
+    bound=native_mark_bound(t[5].u.node->rval,index);
+    if (!bound) continue;
+    if (!native_marks) {
+      native_marks=calloc((size_t)n,sizeof *native_marks);
+      if (!native_marks) return;
+    }
+    mark=native_marks+p;
+    mark->array=a->constant; mark->index=index->constant;
+    mark->stride=step->constant; mark->limit=bound; mark->value=value->constant;
+    mark->store_line=t[1].ick_lineno; /* Same rule as emit(). */
   }
 }
 
@@ -1836,6 +1928,7 @@ static void run_optimiser(void)
   native_loop_analyse();
   native_shallow_analyse();
   native_scan_analyse();
+  native_mark_analyse();
   native_induction_analyse();
   native_dead_store_analyse();
   native_fusion_analyse();
@@ -3274,7 +3367,7 @@ int main(int argc, char *argv[])
        * compilation output changes. The consumer must also reject
        * diagnostics, missing output and dependency changes. */
       if (compile_only && !outtostdout && native_flow_prefix &&
-          !native_scan_requested() &&
+          !native_scan_requested() && !native_mark_requested() &&
           nocompilerbug && (!opoverused || stable_callback_ids_ready()) &&
           getenv("ICK_EXPERIMENTAL_FRONTEND_RECEIPT") &&
           !strcmp(getenv("ICK_EXPERIMENTAL_FRONTEND_RECEIPT"),"1"))
