@@ -2017,6 +2017,58 @@ void emittextlines(FILE *fp)
   (void) fprintf(fp, "\"\"\n");
 }
 
+/* Emit guarded loop regions separately from statement lowering. */
+static void emit_native_scan(const struct native_scan_region *scan, FILE *fp)
+{
+  (void) fprintf(fp,
+    "#if !defined(ICK_DISABLE_INDUCTION) && !defined(ICK_DISABLE_SCALAR_DATAFLOW) && !defined(ICK_DISABLE_LOCALITY_PROOF) && !defined(ICK_DISABLE_INLINE_ARRAY) && !defined(ICK_EXPERIMENTAL_PAGES) && !defined(ICK_AUTO_ARRAY_STORAGE)\n"
+    "/* proved flat array scan */\n"
+    "{ unsigned int i=ick_local0_%lu; ick_array *a=&ick_tails[%lu];\n"
+    "  if (!ick_mystery && ick_nextindex==0 && i && i<%luU &&\n"
+    "      (%luU-i)%% %luU==0 && a->rank==1 && a->dims &&\n"
+    "      a->dims[0]>=%luU && a->data.tail) {\n"
+    "    unsigned int j; int clear=1;\n"
+    "    for (j=0;j<%dU;++j) if (ick_oneforget[j]) {clear=0;break;}\n"
+    "    for (j=0;j<%dU;++j) if (ick_twoforget[j]) {clear=0;break;}\n"
+    "    if (clear) { const ick_type16 *data=a->data.tail;\n"
+    "      for (; i<%luU; i+=%luU)\n"
+    "        if (!data[i-1]) {ick_lineno=%d; ick_pout(i);}\n"
+    "      ick_local0_%lu=(ick_type16)i;\n"
+    "    }\n"
+    "  }\n"
+    "}\n#endif\n",
+    scan->index,scan->array,scan->limit-scan->step,
+    scan->limit,scan->step,scan->limit,
+    nonespots,ntwospots,
+    scan->limit-scan->step,scan->step,scan->out_line,scan->index);
+}
+
+static void emit_native_mark(const struct native_mark_region *m, FILE *fp)
+{
+  (void) fprintf(fp,
+    "#if !defined(ICK_DISABLE_INDUCTION) && !defined(ICK_DISABLE_SCALAR_DATAFLOW) && !defined(ICK_DISABLE_LOCALITY_PROOF) && !defined(ICK_DISABLE_INLINE_ARRAY) && !defined(ICK_EXPERIMENTAL_PAGES) && !defined(ICK_AUTO_ARRAY_STORAGE)\n"
+    "/* proved flat array marking */\n"
+    "{ unsigned int i=ick_local0_%lu, step=ick_local0_%lu;\n"
+    "  ick_array *a=&ick_tails[%lu];\n"
+    "  if (!ick_mystery && ick_nextindex==0 && i && i<%luU &&\n"
+    "      step && step<=%luU && step<%luU-i && a->rank==1 &&\n"
+    "      a->dims && a->dims[0]>=%luU && a->data.tail) {\n"
+    "    unsigned int j; int clear=1;\n"
+    "    for (j=0;j<%dU;++j) if (ick_oneforget[j]) {clear=0;break;}\n"
+    "    for (j=0;j<%dU;++j) if (ick_twoforget[j]) {clear=0;break;}\n"
+    "    if (clear) { ick_type16 *data;\n"
+    "      ick_lineno=%d; (void)ick_aref1_small(ick_TAIL,a,i,1);\n"
+    "      data=a->data.tail;\n"
+    "      for (; i+step<%luU; i+=step) data[i-1]=%luU;\n"
+    "      ick_local0_%lu=(ick_type16)i;\n"
+    "    }\n"
+    "  }\n"
+    "}\n#endif\n",
+    m->index,m->stride,m->array,m->limit,65536UL-m->limit,
+    m->limit,m->limit-1,nonespots,ntwospots,m->store_line,
+    m->limit,m->value,m->index);
+}
+
 /*@-nestedextern@*/
 void emit(tuple *tn, FILE *fp)
 /* emit code for the given tuple */
@@ -2418,55 +2470,11 @@ void emit(tuple *tn, FILE *fp)
         (void) fprintf(fp,"\t/* guarded native flow %d */\n#ifndef ICK_DISABLE_NATIVE_FLOW\n"
              "\tif (!ick_printflow && %s(ick_nextindex>=0 && "
              "ick_nextindex<=ick_MAXNEXT-%d)) {\n",e->kind,e->shallow?"ICK_SHALLOW":"",e->kind==3?2:1);
-        if (native_scans && native_scans[tn-tuples].limit) {
-          const struct native_scan_region *scan=native_scans+(tn-tuples);
-          (void) fprintf(fp,
-            "#if !defined(ICK_DISABLE_INDUCTION) && !defined(ICK_DISABLE_SCALAR_DATAFLOW) && !defined(ICK_DISABLE_LOCALITY_PROOF) && !defined(ICK_DISABLE_INLINE_ARRAY) && !defined(ICK_EXPERIMENTAL_PAGES) && !defined(ICK_AUTO_ARRAY_STORAGE)\n"
-            "/* proved flat array scan */\n"
-            "{ unsigned int i=ick_local0_%lu; ick_array *a=&ick_tails[%lu];\n"
-            "  if (!ick_mystery && ick_nextindex==0 && i && i<%luU &&\n"
-            "      (%luU-i)%% %luU==0 && a->rank==1 && a->dims &&\n"
-            "      a->dims[0]>=%luU && a->data.tail) {\n"
-            "    unsigned int j; int clear=1;\n"
-            "    for (j=0;j<%dU;++j) if (ick_oneforget[j]) {clear=0;break;}\n"
-            "    for (j=0;j<%dU;++j) if (ick_twoforget[j]) {clear=0;break;}\n"
-            "    if (clear) { const ick_type16 *data=a->data.tail;\n"
-            "      for (; i<%luU; i+=%luU)\n"
-            "        if (!data[i-1]) {ick_lineno=%d; ick_pout(i);}\n"
-            "      ick_local0_%lu=(ick_type16)i;\n"
-            "    }\n"
-            "  }\n"
-            "}\n#endif\n",
-            scan->index,scan->array,scan->limit-scan->step,
-            scan->limit,scan->step,scan->limit,
-            nonespots,ntwospots,
-            scan->limit-scan->step,scan->step,scan->out_line,scan->index);
-        }
-        if (native_marks && native_marks[tn-tuples].limit) {
-          const struct native_mark_region *m=native_marks+(tn-tuples);
-          (void) fprintf(fp,
-            "#if !defined(ICK_DISABLE_INDUCTION) && !defined(ICK_DISABLE_SCALAR_DATAFLOW) && !defined(ICK_DISABLE_LOCALITY_PROOF) && !defined(ICK_DISABLE_INLINE_ARRAY) && !defined(ICK_EXPERIMENTAL_PAGES) && !defined(ICK_AUTO_ARRAY_STORAGE)\n"
-            "/* proved flat array marking */\n"
-            "{ unsigned int i=ick_local0_%lu, step=ick_local0_%lu;\n"
-            "  ick_array *a=&ick_tails[%lu];\n"
-            "  if (!ick_mystery && ick_nextindex==0 && i && i<%luU &&\n"
-            "      step && step<=%luU && step<%luU-i && a->rank==1 &&\n"
-            "      a->dims && a->dims[0]>=%luU && a->data.tail) {\n"
-            "    unsigned int j; int clear=1;\n"
-            "    for (j=0;j<%dU;++j) if (ick_oneforget[j]) {clear=0;break;}\n"
-            "    for (j=0;j<%dU;++j) if (ick_twoforget[j]) {clear=0;break;}\n"
-            "    if (clear) { ick_type16 *data;\n"
-            "      ick_lineno=%d; (void)ick_aref1_small(ick_TAIL,a,i,1);\n"
-            "      data=a->data.tail;\n"
-            "      for (; i+step<%luU; i+=step) data[i-1]=%luU;\n"
-            "      ick_local0_%lu=(ick_type16)i;\n"
-            "    }\n"
-            "  }\n"
-            "}\n#endif\n",
-            m->index,m->stride,m->array,m->limit,65536UL-m->limit,
-            m->limit,m->limit-1,nonespots,ntwospots,m->store_line,
-            m->limit,m->value,m->index);
-        }
+        /* These are optional specializations of the ordinary NEXT path. */
+        if (native_scans && native_scans[tn-tuples].limit)
+          emit_native_scan(native_scans+(tn-tuples),fp);
+        if (native_marks && native_marks[tn-tuples].limit)
+          emit_native_mark(native_marks+(tn-tuples),fp);
         if (e->kind==1)
           (void) fprintf(fp,"\tgoto NF%d;\n",e->dest);
         else if (e->kind==2)

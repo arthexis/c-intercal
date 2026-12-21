@@ -1471,7 +1471,9 @@ static void native_scan_analyse(void)
     scan=native_scans+p;
     scan->index=idx->constant; scan->array=a->constant;
     scan->limit=limit->constant; scan->step=step;
-    scan->out_line=t[9].ick_lineno+1;
+    /* These ordinary statements use the next tuple's lexical line.
+     * Multiple statements can share a source line. */
+    scan->out_line=t[10].ick_lineno;
   }
 }
 
@@ -1561,7 +1563,7 @@ static void native_mark_analyse(void)
     mark=native_marks+p;
     mark->array=a->constant; mark->index=index->constant;
     mark->stride=step->constant; mark->limit=bound; mark->value=value->constant;
-    mark->store_line=t[0].ick_lineno+1;
+    mark->store_line=t[1].ick_lineno; /* Same rule as emit(). */
   }
 }
 

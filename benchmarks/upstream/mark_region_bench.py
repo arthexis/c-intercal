@@ -9,8 +9,10 @@ import random
 import re
 import statistics
 import subprocess
+import sys
 import tempfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from run import compile_command
 from ick_source import source
 

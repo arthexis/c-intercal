@@ -36,8 +36,12 @@ def fill(start=3, stride=5, size=255, snapshot=False, variable=False):
     return lines, observed
 
 
-def capture(tree, d, lines, enable, disabled=False, scan=False):
-    p=d/"p.i"; p.write_text(polite(lines))
+def capture(tree, d, lines, enable, disabled=False, scan=False, shared_line=False):
+    p=d/"p.i"; text=polite(lines)
+    if shared_line:
+        text,count=re.subn(r"(DO ,1 SUB \.12 <- #7)\n", r"\1 ", text)
+        assert count==1
+    p.write_text(text)
     env=dict(os.environ, ICKCSKELDIR=str(tree), ICKINCLUDEDIR=str(tree),
              ICKLIBDIR=str(tree), ICKSYSDIR=str(tree/"pit/lib"))
     for k in ["ICK_EXPERIMENTAL_MARK_LOOP","ICK_EXPERIMENTAL_SCAN_LOOP",
@@ -55,6 +59,14 @@ def capture(tree, d, lines, enable, disabled=False, scan=False):
     marker="if (clear) { ick_type16 *data;"
     sites=c.count("/* proved flat array marking */")
     assert c.count(marker)==sites
+    if shared_line and sites:
+        # Compare the accelerated accessor's diagnostic line to the existing
+        # statement emitter on packed source, not to a source line plus one.
+        original = re.search(
+            r'/\* (?:PLEASE )?DO ,1 SUB \.12 <- #7.*?\*/.*?ick_lineno = (\d+);',
+            c, re.S)
+        optimized = re.search(r'ick_lineno=(\d+); \(void\)ick_aref1_small', c)
+        assert original and optimized and original[1]==optimized[1]
     (d/"p.c").write_text(c.replace(marker,marker+' fputs("mark-region-entered\\n",stderr);'))
     flags=["-DICK_DISABLE_NATIVE_FLOW"] if disabled else []
     compile_command(["gcc","-O3",f"-I{tree}",*flags,"p.c",str(tree/"libick.a"),"-o","p"],d)
@@ -72,6 +84,7 @@ def main():
     cases=[
         ("unaligned-stride", {}, True, True, None),
         ("snapshot", {"snapshot":True}, True, True, None),
+        ("shared-source-line", {}, True, True, None),
         ("variable-store-rejected", {"variable":True}, False, False, None),
         ("single-iteration", {"start":254,"stride":2}, True, False, None),
         ("zero-index", {"start":0}, True, False, b"ICL241I"),
@@ -83,9 +96,10 @@ def main():
         d=Path(td)
         for name,kw,admit,entered,error in cases:
             lines,observed=fill(**kw)
-            off=capture(tree,d,lines,False)
-            on=capture(tree,d,lines,True)
-            fallback=capture(tree,d,lines,True,disabled=True)
+            shared = name=="shared-source-line"
+            off=capture(tree,d,lines,False,shared_line=shared)
+            on=capture(tree,d,lines,True,shared_line=shared)
+            fallback=capture(tree,d,lines,True,disabled=True,shared_line=shared)
             assert not off[0] and bool(on[0])==admit,(name,off[0],on[0])
             assert off[1]==on[1]==fallback[1],(name,off[1],on[1],fallback[1])
             assert not off[2] and on[2]==entered and not fallback[2],(name,off[2],on[2],fallback[2])
