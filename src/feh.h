@@ -64,6 +64,11 @@ struct native_scan_region {
   int out_line;
 };
 extern struct native_scan_region *native_scans;
+struct native_mark_region {
+  unsigned long array, index, limit, stride, value;
+  int store_line;
+};
+extern struct native_mark_region *native_marks;
 extern int native_flow_prefix;
 extern int native_arithmetic_prefix; /* eligible user tuple count */
 extern bool useprintflow; /* AIS */

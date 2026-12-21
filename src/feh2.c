@@ -2442,6 +2442,31 @@ void emit(tuple *tn, FILE *fp)
             nonespots,ntwospots,
             scan->limit-scan->step,scan->step,scan->out_line,scan->index);
         }
+        if (native_marks && native_marks[tn-tuples].limit) {
+          const struct native_mark_region *m=native_marks+(tn-tuples);
+          (void) fprintf(fp,
+            "#if !defined(ICK_DISABLE_INDUCTION) && !defined(ICK_DISABLE_SCALAR_DATAFLOW) && !defined(ICK_DISABLE_LOCALITY_PROOF) && !defined(ICK_DISABLE_INLINE_ARRAY) && !defined(ICK_EXPERIMENTAL_PAGES) && !defined(ICK_AUTO_ARRAY_STORAGE)\n"
+            "/* proved flat array marking */\n"
+            "{ unsigned int i=ick_local0_%lu, step=ick_local0_%lu;\n"
+            "  ick_array *a=&ick_tails[%lu];\n"
+            "  if (!ick_mystery && ick_nextindex==0 && i && i<%luU &&\n"
+            "      step && step<=%luU && step<%luU-i && a->rank==1 &&\n"
+            "      a->dims && a->dims[0]>=%luU && a->data.tail) {\n"
+            "    unsigned int j; int clear=1;\n"
+            "    for (j=0;j<%dU;++j) if (ick_oneforget[j]) {clear=0;break;}\n"
+            "    for (j=0;j<%dU;++j) if (ick_twoforget[j]) {clear=0;break;}\n"
+            "    if (clear) { ick_type16 *data;\n"
+            "      ick_lineno=%d; (void)ick_aref1_small(ick_TAIL,a,i,1);\n"
+            "      data=a->data.tail;\n"
+            "      for (; i+step<%luU; i+=step) data[i-1]=%luU;\n"
+            "      ick_local0_%lu=(ick_type16)i;\n"
+            "    }\n"
+            "  }\n"
+            "}\n#endif\n",
+            m->index,m->stride,m->array,m->limit,65536UL-m->limit,
+            m->limit,m->limit-1,nonespots,ntwospots,m->store_line,
+            m->limit,m->value,m->index);
+        }
         if (e->kind==1)
           (void) fprintf(fp,"\tgoto NF%d;\n",e->dest);
         else if (e->kind==2)
