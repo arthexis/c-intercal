@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com>
+# SPDX-License-Identifier: GPL-2.0-or-later
+
 ICK_SPECIFIC_SUBDIR = ick-@PACKAGE_VERSION@
 ickincludedir = $(includedir)/$(ICK_SPECIFIC_SUBDIR)
 ickdatadir = $(datadir)/$(ICK_SPECIFIC_SUBDIR)
@@ -5,7 +8,8 @@ ickdatadir = $(datadir)/$(ICK_SPECIFIC_SUBDIR)
 AM_CFLAGS = '-DICKINCLUDEDIR="$(ickincludedir)"' \
             '-DICKDATADIR="$(ickdatadir)"' \
             '-DICKBINDIR="$(bindir)"' '-DICKLIBDIR="$(libdir)"' \
-            -DYYDEBUG -DICK_HAVE_STDINT_H=@HAVE_STDINT_H@
+            -DYYDEBUG -DICK_HAVE_STDINT_H=@HAVE_STDINT_H@ \
+	    -fno-toplevel-reorder
 AM_CPPFLAGS = -I$(srcdir)/src
 
 bin_PROGRAMS = ick convickt
@@ -78,7 +82,7 @@ oil$(EXEEXT):
 bin2c$(EXEEXT):
 
 # Optional libraries are in lib_LIBRARIES, but with a null build rule.
-lib_LIBRARIES = libick.a libickmt.a libickec.a libyuk.a libick_ecto_b98.a
+lib_LIBRARIES = libick.a libickmt.a libickec.a libyuk.a #libick_ecto_b98.a
 libick_ecto_b98_a_SOURCES =
 libick_ecto_b98.a: etc/libick_ecto_b98.a
 	-(test -f etc/libick_ecto_b98.a || test -f $(srcdir)/etc/libick_ecto_b98.a) && $(LN_S) -f `test -f 'etc/libick_ecto_b98.a' || echo '$(srcdir)/'`etc/libick_ecto_b98.a libick_ecto_b98.a
@@ -118,7 +122,7 @@ nodist_ickdata_DATA = pit/lib/syslib.i pit/lib/syslib3.3i pit/lib/syslib4.4i \
                       pit/lib/floatlib.i coopt.sh pit/explib/syslibc.c \
                       pit/explib/compunex.c pit/explib/ecto_b98.c
 dist_man1_MANS = doc/ick.1 doc/convickt.1
-info_TEXINFOS = doc/ick.txi
+info_TEXINFOS = doc/ick.texi
 
 # How to run splint on this code
 SPLINTOPTS = -I. -I$(top_srcdir)/src +quiet -warnposix -boolops -predboolint
@@ -129,10 +133,10 @@ splint: $(ick_SOURCES) src/parser.h
 EXTRA_DIST = src/native-syslib.h src/array-pages.h pit etc BUGS src/abcessh.in src/feh.h src/fiddle.h src/ick_ec.h \
              src/ick.h src/ick_lose.h src/oil.h src/pick1.h src/pick2.h \
              src/sizes.h src/uncommon.h src/yuk.h src/parser.y src/lexer.l \
-             doc/Makefile doc/fdl-1-2.txi doc/fix83.pl doc/fixtoc.pl \
+             doc/Makefile doc/fdl-1-2.texi doc/fix83.pl doc/fixtoc.pl \
              doc/ickstyle.css doc/ick.txt doc/intercal.mm doc/READ.ME \
              doc/THEORY.txt doc/tidy.cfg src/parser.c src/parser.h \
-             src/lexer.c control doc/ick.txi doc/ick.txt doc/chipspec.txt \
+             src/lexer.c control doc/ick.texi doc/ick.txt doc/chipspec.txt \
              HISTORY NEWS README buildaux/buildconfig buildaux/buildconfig.ac \
              buildaux/depcomp buildaux/hostmak.in buildaux/install-sh \
              buildaux/missing buildaux/ylwrap buildaux/bconfigh.in
@@ -234,11 +238,13 @@ test: fuzz distcheck
 
 # If a documentation file is needed but not available, invoke the doc
 # makefile to build it.
-doc/ick.txt: doc/ick.txi
+doc/ick.txt: doc/ick.texi
 	cd $(top_srcdir)/doc && make ick.txt
 
 echo-version:
 	@echo @PACKAGE_VERSION@
+echo-repository-url:
+	@echo @REPOSITORY_URL@
 
 # The build system itself is included in the makefile; tell Automake
 # about the buildaux tweaking.
@@ -251,7 +257,18 @@ $(top_srcdir)/buildaux/bconfigh.in: $(top_srcdir)/buildaux/buildconfig.ac
 	touch $@
 CONFIG_STATUS_DEPENDENCIES=$(top_srcdir)/buildaux/buildconfig $(top_srcdir)/buildaux/bconfigh.in $(top_srcdir)/src/abcessh.in
 
-# Ship a release
-release: intercal-$(VERSION).tar.gz
+NEWSVERSION=$(shell sed -n <NEWS '/^[0-9]/s/:.*//p' | head -1)
+
+# Ship a release - PACKAGE_VERSION is set in buildaux/buildconfig.ac
+# and ./configure.ac. Run ./regenerate-build-system.sh in buildaux
+# to propagate that change.
+release: dist
+	@[ $(PACKAGE_VERSION) = $(NEWSVERSION) ] || { echo "Version mismatch!"; exit 1; }
 	shipper version=$(VERSION) | sh -e -x
-	cd website; upload
+	cd website; ./upload
+
+# Refresh the website
+refresh:
+	@[ $(PACKAGE_VERSION) = $(NEWSVERSION) ] || { echo "Version mismatch!"; exit 1; }
+	shipper -N -w version=$(VERSION) | sh -e -x
+	cd website; ./upload

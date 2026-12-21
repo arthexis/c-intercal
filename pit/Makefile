@@ -7,14 +7,19 @@ ICKENV = ICKINCLUDEDIR=../src ICKCSKELDIR=../src ICKSYSDIR=lib ICKLIBDIR=..
 ICK = ../ick
 ICKOPTS = -b
 PIT = .
+# Do not rely on /bin/sh shebangs; some systems provide sh only via PATH.
+SH = sh
+REGRESSCHECK = $(SH) $(PIT)/regresscheck
 
 BASE2SOURCES = \
 	$(PIT)/beer.i \
 	$(PIT)/bubble.i \
 	$(PIT)/change.i \
-	$(PIT)/flonck.i \
+	$(PIT)/fib.i \
 	$(PIT)/fft.i \
+	$(PIT)/flonck.i \
 	$(PIT)/guess.i \
+	$(PIT)/hello.i \
 	$(PIT)/icat.i \
 	$(PIT)/iching1.i \
 	$(PIT)/iching2.i \
@@ -105,37 +110,37 @@ TARGETS = $(BASE2SOURCES:.i=) \
 
 # For instructions on test conventions, see the header comment of regresscheck
 test: $(TARGETS)
-	@$(PIT)/beer | $(PIT)/regresscheck $(PIT)/beer
+	@$(SH) $(PIT)/beer | $(REGRESSCHECK) $(PIT)/beer
 	@file $(PIT)/beer | grep -q 'shell script' || echo "Regression test of -F (using beer) FAILED."
-	@cat $(PIT)/bubble.tst | $(PIT)/bubble | $(PIT)/regresscheck $(PIT)/bubble
-	@cat $(PIT)/fft-delta.tst | $(PIT)/fft | $(PIT)/regresscheck $(PIT)/fft-delta
-	@cat $(PIT)/fft-tophat.tst | $(PIT)/fft | $(PIT)/regresscheck $(PIT)/fft-tophat
-	@cat $(PIT)/flonck.tst | $(PIT)/flonck | $(PIT)/regresscheck $(PIT)/flonck
-	@echo 'Hello, sailor!' | $(PIT)/regresscheck $(PIT)/icat 
-	@cat $(PIT)/interfunge.tst | $(PIT)/interfunge | $(PIT)/regresscheck $(PIT)/interfunge
-	@echo 'A man, a plan, a canal, Panama.' | $(PIT)/rot13 | $(PIT)/regresscheck $(PIT)/rot13
-	@echo 'A man, a plan, a canal, Panama.' | $(PIT)/rot13b | $(PIT)/regresscheck $(PIT)/rot13b
-	@echo "FIVE" | $(PIT)/pi | $(PIT)/regresscheck $(PIT)/pi
-	@cat $(PIT)/pow.tst | $(PIT)/pow 2>&1 | $(PIT)/regresscheck $(PIT)/pow
-	@cat $(PIT)/pass.tst | $(PIT)/pass | $(PIT)/regresscheck $(PIT)/pass
-	@cp $(PIT)/quine.i $(PIT)/quine.chk; $(PIT)/quine | $(PIT)/regresscheck $(PIT)/quine; rm -f $(PIT)/quine.chk 
-	@cat $(PIT)/sort.tst | $(PIT)/sort | $(PIT)/regresscheck $(PIT)/sort
-	@cat $(PIT)/tpk.tst | $(PIT)/tpk | $(PIT)/regresscheck $(PIT)/tpk
-	@cat $(PIT)/unlambda.tst | $(PIT)/unlambda | $(PIT)/regresscheck $(PIT)/unlambda
-	@cat $(PIT)/yapp.tst | $(PIT)/yapp >$(PIT)/yapptest.i && $(ICKENV) $(ICK) $(ICKOPTS) $(PIT)/yapptest.i && $(PIT)/yapptest | $(PIT)/regresscheck -c $(PIT)/yapp.tst $(PIT)/yapp; rm -f $(PIT)/yapptest.i $(PIT)/yapptest
-	@cat $(PIT)/tests/ais1.tst | $(PIT)/tests/ais1 | $(PIT)/regresscheck $(PIT)/tests/ais1 
-	@cat $(PIT)/tests/ais2.tst | $(PIT)/tests/ais2 | $(PIT)/regresscheck $(PIT)/tests/ais2 
-	@$(PIT)/tests/count | $(PIT)/regresscheck $(PIT)/tests/count 
-	@$(PIT)/tests/hello | $(PIT)/regresscheck $(PIT)/tests/hello 
-	@$(PIT)/tests/ignorearray | $(PIT)/regresscheck $(PIT)/tests/ignorearray
-	@$(PIT)/tests/ignorret | $(PIT)/regresscheck $(PIT)/tests/ignorret 
-	@$(PIT)/tests/permute | $(PIT)/regresscheck $(PIT)/tests/permute 
-	@$(PIT)/tests/sink 2>&1 | $(PIT)/regresscheck $(PIT)/tests/sink
-	@$(PIT)/tests/test1 2>&1 | $(PIT)/regresscheck $(PIT)/tests/test1 
-	@cat $(PIT)/tests/test2.tst | $(PIT)/tests/test2 | $(PIT)/regresscheck $(PIT)/tests/test2
-	@$(PIT)/tests/testonce | $(PIT)/regresscheck $(PIT)/tests/testonce 
-	@$(PIT)/tests/testsplat 2>&1 | $(PIT)/regresscheck $(PIT)/tests/testsplat 
-	@cat $(PIT)/tests/whileadd.tst | $(PIT)/tests/whileadd | $(PIT)/regresscheck $(PIT)/tests/whileadd
+	@cat $(PIT)/bubble.tst | $(PIT)/bubble | $(REGRESSCHECK) $(PIT)/bubble
+	@cat $(PIT)/fft-delta.tst | $(PIT)/fft | $(REGRESSCHECK) $(PIT)/fft-delta
+	@cat $(PIT)/fft-tophat.tst | $(PIT)/fft | $(REGRESSCHECK) $(PIT)/fft-tophat
+	@cat $(PIT)/flonck.tst | $(PIT)/flonck | $(REGRESSCHECK) $(PIT)/flonck
+	@echo 'Hello, sailor!' | $(REGRESSCHECK) $(PIT)/icat
+	@cat $(PIT)/interfunge.tst | $(PIT)/interfunge | $(REGRESSCHECK) $(PIT)/interfunge
+	@echo 'A man, a plan, a canal, Panama.' | $(PIT)/rot13 | $(REGRESSCHECK) $(PIT)/rot13
+	@echo 'A man, a plan, a canal, Panama.' | $(PIT)/rot13b | $(REGRESSCHECK) $(PIT)/rot13b
+	@echo "FIVE" | $(PIT)/pi | $(REGRESSCHECK) $(PIT)/pi
+	@cat $(PIT)/pow.tst | $(PIT)/pow 2>&1 | $(REGRESSCHECK) $(PIT)/pow
+	@cat $(PIT)/pass.tst | $(PIT)/pass | $(REGRESSCHECK) $(PIT)/pass
+	@cp $(PIT)/quine.i $(PIT)/quine.chk; $(PIT)/quine | $(REGRESSCHECK) $(PIT)/quine; rm -f $(PIT)/quine.chk
+	@cat $(PIT)/sort.tst | $(PIT)/sort | $(REGRESSCHECK) $(PIT)/sort
+	@cat $(PIT)/tpk.tst | $(PIT)/tpk | $(REGRESSCHECK) $(PIT)/tpk
+	@cat $(PIT)/unlambda.tst | $(PIT)/unlambda | $(REGRESSCHECK) $(PIT)/unlambda
+	@cat $(PIT)/yapp.tst | $(PIT)/yapp >$(PIT)/yapptest.i && $(ICKENV) $(ICK) $(ICKOPTS) $(PIT)/yapptest.i && $(PIT)/yapptest | $(REGRESSCHECK) -c $(PIT)/yapp.tst $(PIT)/yapp; rm -f $(PIT)/yapptest.i $(PIT)/yapptest
+	@cat $(PIT)/tests/ais1.tst | $(PIT)/tests/ais1 | $(REGRESSCHECK) $(PIT)/tests/ais1
+	@cat $(PIT)/tests/ais2.tst | $(PIT)/tests/ais2 | $(REGRESSCHECK) $(PIT)/tests/ais2
+	@$(PIT)/tests/count | $(REGRESSCHECK) $(PIT)/tests/count
+	@$(PIT)/tests/hello | $(REGRESSCHECK) $(PIT)/tests/hello
+	@$(PIT)/tests/ignorearray | $(REGRESSCHECK) $(PIT)/tests/ignorearray
+	@$(PIT)/tests/ignorret | $(REGRESSCHECK) $(PIT)/tests/ignorret
+	@$(PIT)/tests/permute | $(REGRESSCHECK) $(PIT)/tests/permute
+	@$(PIT)/tests/sink 2>&1 | $(REGRESSCHECK) $(PIT)/tests/sink
+	@$(PIT)/tests/test1 2>&1 | $(REGRESSCHECK) $(PIT)/tests/test1
+	@cat $(PIT)/tests/test2.tst | $(PIT)/tests/test2 | $(REGRESSCHECK) $(PIT)/tests/test2
+	@$(PIT)/tests/testonce | $(REGRESSCHECK) $(PIT)/tests/testonce
+	@$(PIT)/tests/testsplat 2>&1 | $(REGRESSCHECK) $(PIT)/tests/testsplat
+	@cat $(PIT)/tests/whileadd.tst | $(PIT)/tests/whileadd | $(REGRESSCHECK) $(PIT)/tests/whileadd
 	@echo "Tests complete."
 
 

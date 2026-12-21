@@ -1,7 +1,7 @@
 /* yuk.h - header file for yuk.c and debugging versions of ick-wrap.c */
-/* Copyright (C) Alex Smith 2006. See yuk.c for copyright conditions.
-   This file is GPL'd, and so can be freely redistributed but has
-   absolutely no warranty. */
+
+/* SPDX-FileCopyrightText: (C) Alex Smith */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 
 #define YUK(t,u) yukline(t,u)
 #define YUKTERM yukterm()

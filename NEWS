@@ -2,12 +2,41 @@
 	used mainly for generating release announcements  
 	via shipper. For the long form, see the file HISTORY.
 
-* 0.30: 2015=04-02
+0.35: 2026-08-13::
+  Code-hardening with ChatGPT 5.6 Sol.
+  Extend the PIC NEXT stack in src/pick2.h.
+  Safely render INTERCAL error messages
+  Fix buffer overflow in lexer myatoi() and out-of-bounds in ick_lose()
+  Fix an off-by one in myatoi buffer handling.
+  Add the hello and fib examples.
+  Address GitLab issue #10: test failure under Guix
+  Tweak code generation to prevebt incompatible-pointer warnings.
+  Address GitLab bug #9: HAVE_STDARG_H isn't set in generated C program
+
+0.34: 2026-04-06::
+  Code hardening with ChatGPT5.2.
+  Fixed some minor buffer-management issues.
+  Work around a beef between autoconf-2.71 and GCC 15
+
+0.33: 2024-10-05::
+  Enable compilation with more optimization flags.
+  Minor fixes for GCC10 (bool/int type errors),
+  Remove bashisms from configure.
+
+0.32: 2024-02-08:
+  Minor repairs to allow building under current GCC.
+  New programs fizzbuzz.i and quine2.i in the Pit.
+  Befunge interface library build is disabled until it can be debugged.
+
+0.31: 2019-06-12::
+  Added flex-2.6.3 compatibility fix. Addded documentation for guess.i.
+
+0.30: 2015-04-02::
   Mostly minor build and test fixes.  This release was actually forced by the
   impending doom of gitorious.org; the project hosting had to change and the
   metadata with it.
 
-* 0.29: 2010-11-28
+0.29: 2010-11-28::
   The first merged release from ESR and Alex Smith, with encouragement from
   Donald Knuth. The compiler now has a regression-test suite. More error
   checks (E990 and E004) have been added. A new program, guess.i, writhes 

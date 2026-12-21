@@ -8,24 +8,10 @@
 /*
  * NAME
  *   lexer.l -- source for the C-INTERCAL lexical analyzer.
- *
-LICENSE TERMS
-    Copyright (C) 1996 Eric S. Raymond
+ */
+// SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com>
+// SPDX-License-Identifier: GPL-2.0-or-later
 
-    This program is free software; you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation; either version 2 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License
-    along with this program; if not, write to the Free Software
-    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
-*/
 #include "config.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,7 +24,11 @@ LICENSE TERMS
 /*#undef wchar_t*/
 /*#define wchar_t unsigned char*/
 
-#ifndef yywrap
+#if !defined yywrap || defined FLEX_SCANNER &&                          \
+    (YY_FLEX_MAJOR_VERSION > 2 ||                                       \
+     YY_FLEX_MAJOR_VERSION == 2 &&                                      \
+         (YY_FLEX_MINOR_VERSION > 6 ||                                  \
+          YY_FLEX_MINOR_VERSION == 6 && YY_FLEX_SUBMINOR_VERSION >= 3))
 static int yywrap(void)
 {
     return 1;
@@ -68,7 +58,7 @@ int sparkearslev = 0;
    By default, the C-INTERCAL meanings are used; the extern variable clclex
    causes CLC-INTERCAL interpretations to be put on the ambiguous symbols.
    Otherwise, mixing syntaxes freely is allowed. */
-extern int clclex;
+extern bool clclex;
 
 #ifdef FLEX_SCANNER
 static char linebuf[YY_BUF_SIZE];
@@ -480,7 +470,7 @@ static int myatoi(const char *text) /* AIS */
     char* tp;
     register int i;
 
-    for(buf[i = 0] = '\0';*text && i < MAXTEXT;text++) {
+    for(buf[i = 0] = '\0';*text && i < MAXTEXT - 1;text++) {
 	if(isdigit(*text)) {
 	    buf[i++] = *text;
 	}

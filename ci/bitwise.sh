@@ -8,7 +8,8 @@ mkdir -p "$out"
 cd "$root"
 git show 77ecba8f55872fdb494920d87e347eb0b7fbda78:src/fiddle.c > "$out/previous-fiddle.c"
 for op in iselect mingle; do
-  cp "$stock/fiddle.o" "$out/stock-$op.o"
+  ar p "$stock/libick.a" fiddle.o > "$out/stock-$op.o"
+  test -s "$out/stock-$op.o"
   objcopy --redefine-sym "ick_$op=stock_$op" --keep-global-symbol="stock_$op" "$out/stock-$op.o"
 done
 for mode in previous portable dense bmi2 forced; do
