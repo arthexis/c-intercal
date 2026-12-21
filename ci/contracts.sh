@@ -16,6 +16,7 @@ objcopy --redefine-sym ick_iselect=stock_iselect --keep-global-symbol=stock_isel
 gcc -O2 benchmarks/upstream/select_contract.c "$out/stock-select.o" "$candidate/libick.a" -o "$out/select-contract"
 "$out/select-contract"
 export ICKINCLUDEDIR="$candidate" ICKCSKELDIR="$candidate" ICKLIBDIR="$candidate" ICKSYSDIR="$candidate/pit/lib"
+python3 ci/fixed_come_from.py "$candidate"
 for part in positive negative deep options; do
   python3 benchmarks/upstream/compiler_contract.py --source "$candidate" --ick "$candidate/ick" --include "$candidate" --lib "$candidate" --syslib "$candidate/pit/lib/syslib.i" --part "$part" --output "$out/contract-$part.json"
 done

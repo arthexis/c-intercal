@@ -69,3 +69,18 @@ Comments/literals are not calls. No C is generated, no linker is run and
 no program is executed. Only one binary-base .i input is accepted; normal
 compiler flags and behavior are unchanged. This is discovery, not full
 semantic validation: consumers must still compile the original program.
+
+### Numbered compiler experiments
+
+Experimental controls are opt-in and independent of the normal `-b -OfN`
+native optimization flags. Each number identifies one experiment.
+
+| Control | Experiment |
+| --- | --- |
+| `ICK_EXP1=1` | One fixed `COME FROM` sourced at `FORGET #1`, optionally controlled by `ABSTAIN` and `REINSTATE` directed only at that declaration. |
+
+For example: `ICK_EXP1=1 ick -b -OfN program.i`. Without the control,
+`-OfN` keeps its existing behavior. Computed transfers, `NEXT FROM`,
+and changes to other abstention targets keep the ordinary path. The native
+path enters the original live abstention guard after a paired stack
+operation was elided; both outcomes remain in the control-flow graph.

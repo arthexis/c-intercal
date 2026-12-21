@@ -695,12 +695,20 @@ static void find_intercal_base(char* chp)
  */
 /* Inspect only parsed user tuples, before automatic library inclusion.
  * Reject all unknown/observable constructs rather than prove them harmless. */
+static bool native_cf_seen, native_cf_guarded;
+static int native_cf_from, native_cf_destination;
 static int native_prefix(void)
 {
   tuple *tp;
+  const char *cf_opt=getenv("ICK_EXP1");
+  bool fixed_cf=cf_opt && !strcmp(cf_opt,"1");
+  unsigned int toggled_label=0, cf_label=0;
   int calls = 0;
   node *slat;
   native_flow_prefix=0;
+  native_cf_seen=false;
+  native_cf_guarded=false;
+  native_cf_from=native_cf_destination=-1;
   memset(native_bound,0,sizeof native_bound);
   memset(native_aliases,0,sizeof native_aliases);
   if (!native_arithmetic || !nocompilerbug || !dooptimize || !flowoptimize ||
@@ -745,9 +753,31 @@ static int native_prefix(void)
         break;
       case STASH: case RETRIEVE: case GIVE_UP:
         break;
+      case ABSTAIN: case REINSTATE:
+        if (!fixed_cf || tp->initabstain || !tp->u.target ||
+            (toggled_label && toggled_label!=tp->u.target))
+          return 0;
+        toggled_label=tp->u.target;
+        break;
+      case COME_FROM: {
+        tuple *from;
+        if (!fixed_cf || opoverused ||
+            compucomesused || gerucomesused || nextfromsused ||
+            native_cf_seen || tp->initabstain || !tp->u.target)
+          return 0;
+        for (from=tuples; from->type && from->label!=tp->u.target; ++from) {}
+        if (from->type!=FORGET || from->initabstain || !from->u.node ||
+            from->u.node->opcode!=MESH || from->u.node->constant!=1)
+          return 0;
+        native_cf_seen=true;
+        cf_label=tp->label;
+        break;
+      }
       default: return 0;
     }
   }
+  if (toggled_label && toggled_label!=cf_label) return 0;
+  native_cf_guarded=toggled_label!=0;
   /* Prevent ordinary fall-through into appended syslib. */
   if (tp>tuples && tp[-1].type==GIVE_UP)
     native_flow_prefix=(int)(tp-tuples);
@@ -1161,6 +1191,8 @@ static void native_flow_analyse(void)
   if (!n) return;
   native_edges=calloc((size_t)n,sizeof *native_edges);
   if (!native_edges) ick_lose(IE345,0,(const char *)NULL);
+  if (native_cf_guarded && native_cf_from>=0)
+    native_edges[native_cf_from].after_forget=1;
   /* Forward shape facts in straight-line blocks. A label, transfer,
    * retrieve or unknown operation kills the fact. Only rank-one
    * positive literal dimensions and immutable (non-overloaded) arrays. */
@@ -1225,6 +1257,9 @@ static void native_flow_analyse(void)
     if (t->type!=NEXT || !native_flow_ordinary(t) ||
         !t->nexttarget || t->nexttarget>(unsigned)n) continue;
     j=(int)t->nexttarget-1; a=tuples+j;
+    if (native_edges[j].after_forget) {
+      e->kind=1; e->dest=j; continue;
+    }
     if (!native_flow_ordinary(a)) continue;
     if (a->type==FORGET && native_one(a) && j+1<n) {
       e->kind=1; e->dest=j+1; continue;
@@ -1253,13 +1288,26 @@ static void native_flow_analyse(void)
         a->nexttarget>(unsigned)n) continue;
     k=(int)a->nexttarget-1; b=tuples+k; f=a+1;
     if (b->type!=RESUME || f->type!=FORGET || !native_one(f) ||
-        !native_flow_ordinary(b) || !native_flow_ordinary(f)) continue;
+        !native_flow_ordinary(b)) continue;
+    if (!native_flow_ordinary(f) &&
+        (f-tuples!=native_cf_from || native_cf_destination<0 ||
+         j+2>=n ||
+         (native_cf_guarded ?
+          (j+3>=n || b!=tuples+j+3 || tuples[j+2].type!=NEXT) :
+          b!=tuples+j+2))) continue;
     cond=b->u.node;
     if (!cond || (cond->opcode!=MESH && cond->opcode!=MESH32 &&
         cond->opcode!=ick_ONESPOT && cond->opcode!=ick_TWOSPOT)) continue;
     if (opoverused && (cond->opcode==ick_ONESPOT || cond->opcode==ick_TWOSPOT)
         && !native_plain_scalar(cond)) continue;
-    e->kind=3; e->dest=j+2; e->opcode=cond->opcode; e->value=cond->constant;
+    e->kind=3;
+    /* RESUME 1 consumes the helper continuation, then FORGET consumes
+     * the first frame. When both pushes are elided, enter the original
+     * guard after FORGET, or the body if the transfer cannot abstain. */
+    e->fixed_reverse=f-tuples==native_cf_from && !native_cf_guarded;
+    e->dest=f-tuples!=native_cf_from ? j+2 :
+      native_cf_guarded ? native_cf_from : native_cf_destination;
+    e->opcode=cond->opcode; e->value=cond->constant;
   }
 }
 
@@ -1289,11 +1337,22 @@ static int native_balanced_successors(int i,int *a,int *b)
   tuple *t=tuples+i;
   struct native_flow_edge *e=native_edges+i;
   *a=i+1; *b=-1;
+  if (e->after_forget) {
+    *b=native_cf_destination;
+    return 1;
+  }
+  /* A lexical pass through the COME FROM declaration does nothing. */
+  if (native_cf_guarded && t->type==COME_FROM && i+1==native_cf_destination)
+    return 1;
   if (!native_flow_ordinary(t)) return 0;
   switch(t->type) {
     case GIVE_UP: *a=-1; return 1;
     case GETS: case RESIZE: case READ_OUT: case WRITE_IN:
     case STASH: case RETRIEVE: return 1;
+    case ABSTAIN: case REINSTATE:
+      return native_cf_guarded && (int)t->u.target==native_cf_destination;
+    case COME_FROM:
+      return i+1==native_cf_destination;
     case NEXT:
       if (e->kind==1) { *a=e->dest; return 1; }
       if (e->kind==2) return 1;
@@ -1588,16 +1647,28 @@ static int native_overflow_bit(const node *v)
  * of a positive wrap-add preserves [1,65535] before the update. */
 static void native_overflow_induction(void)
 {
-  int i,h,pre,k,j,a,b,back,ok,n=native_flow_prefix;
+  int i,h,pre,k,j,a,b,back,ok,entry,n=native_flow_prefix;
   const node *x,*p,*flag;
   if (!native_edges || opoverused || !native_arithmetic_prefix) return;
   for (i=6;i+1<n;++i) {
     if (!native_edges[i].binary_branch) continue;
-    back=native_edges[i].dest;
-    if (back<0 || back>=n || native_edges[back].kind!=1) continue;
-    h=native_edges[back].dest; pre=h-2; k=i-6;
-    if (h<6 || h>k || (back>=h && back<=i) ||
-        native_edges[pre].kind!=1 || native_edges[pre].dest!=h ||
+    if (native_edges[i].fixed_reverse) {
+      /* The paired selector jumps directly to the body on the back
+       * edge. The initial NEXT/FORGET enters one tuple earlier, passing
+       * through the inert lexical occurrence of COME FROM. */
+      h=native_edges[i].dest; back=native_cf_from;
+      entry=h-1; pre=h-3;
+      if (entry<0 || tuples[entry].type!=COME_FROM ||
+          !native_balanced_successors(entry,&a,&b) || a!=h || b!=-1)
+        continue;
+    } else {
+      back=native_edges[i].dest;
+      if (back<0 || back>=n || native_edges[back].kind!=1) continue;
+      h=native_edges[back].dest; entry=h; pre=h-2;
+    }
+    k=i-6;
+    if (pre<4 || h>k || (back>=h && back<=i) ||
+        native_edges[pre].kind!=1 || native_edges[pre].dest!=entry ||
         native_edges[pre-4].fusion_label!=1030 ||
         native_edges[k].fusion_label!=1009) continue;
     x=tuples[k+3].u.node->lval; p=tuples[k+1].u.node->rval;
@@ -1622,8 +1693,9 @@ static void native_overflow_induction(void)
     for (j=0;j<n && ok;++j) if (native_edges[j].shallow) {
       if (!native_balanced_successors(j,&a,&b)) {ok=0;break;}
       if ((j<h || j>i) &&
-          ((a>=h && a<=i && !((j==pre || j==back) && a==h)) ||
+          ((a>=h && a<=i && !((j==pre || j==back || j==entry) && a==h)) ||
            (b>=h && b<=i))) ok=0;
+      if (entry!=h && ((a==entry && j!=pre) || b==entry)) ok=0;
       if ((a==back || b==back) && j!=i) ok=0;
       if ((a==pre && j!=pre-1) || b==pre) ok=0;
     }
@@ -3112,6 +3184,21 @@ int main(int argc, char *argv[])
       propagate_typeinfo();
 
       codecheck();	/* check for compile-time errors */
+      /* The source is now a resolved tuple number rather than a label. */
+      if (native_cf_seen && native_flow_prefix) {
+        int i,n=native_flow_prefix;
+        for (i=0;i<n;++i) if (tuples[i].type==COME_FROM) {
+          int f=(int)tuples[i].u.target-1;
+          if (f>=0 && f<n && i+1<n && tuples[f].ncomefrom==1 &&
+              !tuples[f].abstainable && !tuples[f].optversion &&
+              (!tuples[i].abstainable || native_cf_guarded) && !tuples[i].ncomefrom &&
+              tuples[i+1].type==GETS && !tuples[i+1].label &&
+              !tuples[i+1].nextable) {
+            native_cf_from=f; native_cf_destination=i+1;
+          }
+        }
+        if (native_cf_from<0) native_flow_prefix=native_arithmetic_prefix=0;
+      }
       /* AIS: And importantly, sort out line number references */
       run_optimiser();
       prepare_callback_ids();
