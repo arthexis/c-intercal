@@ -2017,7 +2017,7 @@ void emit(tuple *tn, FILE *fp)
     array_fact = native_edges && tn-tuples<native_flow_prefix ? native_edges+(tn-tuples) : NULL;
     /* Direct edges enter before all code for the destination tuple.
      * Keep the original case/label entry points for stock fallback. */
-    if (array_fact && array_fact->direct_entry)
+    if (array_fact && array_fact->direct_entry && !array_fact->after_forget)
       (void) fprintf(fp,"NF%d:;\n",(int)(tn-tuples));
 
     /* grind out label and source dump */
@@ -3108,6 +3108,11 @@ void emit(tuple *tn, FILE *fp)
 	      tn->onceagainflag==onceagain_ONCE ? "ick_oldabstain ? ick_oldabstain : 1"
 	      : "0");
     }
+
+    /* A paired fast edge already skipped both the push and FORGET.
+     * Enter at the normal reverse-transfer guard, with both outcomes. */
+    if (array_fact && array_fact->direct_entry && array_fact->after_forget)
+      (void) fprintf(fp,"NF%d:;\n",(int)(tn-tuples));
 
     /* AIS: This is where we start the COME FROM suckpoint code. */
 

@@ -48,6 +48,8 @@ extern bool native_alias_hint(const node *n,unsigned long *callback,unsigned lon
 extern bool native_unbound_index(int type,unsigned long index);
 extern bool native_plain_scalar(const node *np);
 struct native_flow_edge {
+  unsigned char after_forget; /* native entry at the original reverse guard */
+  unsigned char fixed_reverse; /* paired selector skips both pushes and pop */
   int kind, dest, opcode;
   unsigned char direct_entry;
   int safe_overflow, shallow, binary_branch, dead_store;
