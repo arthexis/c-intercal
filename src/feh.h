@@ -59,6 +59,11 @@ struct native_flow_edge {
   unsigned long value;
 };
 extern struct native_flow_edge *native_edges;
+struct native_scan_region {
+  unsigned long array, index, limit, step;
+  int out_line;
+};
+extern struct native_scan_region *native_scans;
 extern int native_flow_prefix;
 extern int native_arithmetic_prefix; /* eligible user tuple count */
 extern bool useprintflow; /* AIS */

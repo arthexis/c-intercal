@@ -1399,6 +1399,82 @@ static int native_update(int k,const node *v,unsigned label,unsigned long *step)
     return 0;
   *step=b->u.node->rval->constant; return *step>0;
 }
+/* Opt-in proof for a read-only rank-one indexed scan. Admit the lowered
+ * control-flow shape rather than source spellings, labels, or sieve data.
+ * The fast path leaves the final two iterations to ordinary code so it
+ * reproduces both the final comparison and the preceding syslib increment. */
+static bool native_scan_requested(void)
+{
+  const char *opt=getenv("ICK_EXPERIMENTAL_SCAN_LOOP");
+  return opt && !strcmp(opt,"1");
+}
+struct native_scan_region *native_scans;
+static void native_scan_analyse(void)
+{
+  int p,h,j,n=native_flow_prefix;
+  free(native_scans); native_scans=NULL;
+  if (!native_scan_requested() || !native_edges ||
+      !native_arithmetic_prefix || opoverused) return;
+  for (p=0;p<n;++p) {
+    struct native_flow_edge *out=native_edges+p;
+    struct native_scan_region *scan;
+    struct native_flow_edge *e;
+    tuple *t;
+    node *access,*a,*idx,*scratch,*limit,*flag,*exitflag;
+    unsigned long step;
+    if (!out->shallow || out->kind!=1 || out->dest!=p+2) continue;
+    h=out->dest;
+    if (h+30>=n) continue;
+    e=native_edges+h; t=tuples+h;
+    for (j=0;j<30;++j) if (!native_flow_ordinary(t+j)) break;
+    if (j!=30 || t[0].type!=GETS || t[9].type!=READ_OUT ||
+        !e[2].binary_branch || e[2].dest!=h+6 ||
+        !e[17].binary_branch || e[17].dest!=h+21 ||
+        e[3].kind!=1 || e[3].dest!=h+12 ||
+        e[6].kind!=1 || e[6].dest!=h+9 ||
+        e[10].kind!=1 || e[10].dest!=h+12 ||
+        e[18].kind!=1 || e[18].dest!=h+24 ||
+        e[21].kind!=1 || e[21].dest!=h+30 ||
+        e[28].kind!=1 || e[28].dest!=h) continue;
+    access=t[0].u.node->rval;
+    scratch=t[0].u.node->lval;
+    if (!access || access->opcode!=SUB || !access->rval ||
+        access->rval->rval || scratch->opcode!=ick_ONESPOT ||
+        !native_local(scratch->opcode,scratch->constant)) continue;
+    a=access->lval; idx=access->rval->lval;
+    if (!a || a->opcode!=ick_TAIL || !native_small_array(a) ||
+        !idx || idx->opcode!=ick_ONESPOT ||
+        !native_local(idx->opcode,idx->constant) || native_same(idx,scratch) ||
+        !t[9].u.node || t[9].u.node->rval ||
+        !native_same(idx,t[9].u.node->lval) ||
+        !native_same(scratch,native_branch_test(h+2)) ||
+        !native_same(scratch,native_branch_test(h+17))) continue;
+    flag=t[1].u.node->lval; exitflag=t[16].u.node->lval;
+    if (!native_same(flag,exitflag) || flag->opcode!=ick_ONESPOT ||
+        !native_local(flag->opcode,flag->constant) ||
+        native_same(flag,idx) || native_same(flag,scratch)) continue;
+    if (!(native_update(h+24,idx,1009,&step) ||
+          native_update(h+24,idx,1000,&step)) || step>32767UL ||
+        t[12].type!=GETS || t[13].type!=GETS || t[14].type!=NEXT ||
+        t[14].u.target!=1010 || t[15].type!=GETS ||
+        !native_ext(t[12].u.node->lval,1) ||
+        !native_same(t[12].u.node->rval,idx) ||
+        !native_ext(t[13].u.node->lval,2) ||
+        !native_same(t[15].u.node->lval,scratch) ||
+        !native_ext(t[15].u.node->rval,3)) continue;
+    limit=t[13].u.node->rval;
+    if (!native_literal(limit) || limit->constant<=2*step) continue;
+    if (!native_scans) {
+      native_scans=calloc((size_t)n,sizeof *native_scans);
+      if (!native_scans) return;
+    }
+    scan=native_scans+p;
+    scan->index=idx->constant; scan->array=a->constant;
+    scan->limit=limit->constant; scan->step=step;
+    scan->out_line=t[9].ick_lineno+1;
+  }
+}
+
 static int native_initial_value(int pre,const node *v,unsigned long *value)
 {
   int j,k,a,b;
@@ -1759,6 +1835,7 @@ static void run_optimiser(void)
   native_snapshot_analyse();
   native_loop_analyse();
   native_shallow_analyse();
+  native_scan_analyse();
   native_induction_analyse();
   native_dead_store_analyse();
   native_fusion_analyse();
@@ -3197,6 +3274,7 @@ int main(int argc, char *argv[])
        * compilation output changes. The consumer must also reject
        * diagnostics, missing output and dependency changes. */
       if (compile_only && !outtostdout && native_flow_prefix &&
+          !native_scan_requested() &&
           nocompilerbug && (!opoverused || stable_callback_ids_ready()) &&
           getenv("ICK_EXPERIMENTAL_FRONTEND_RECEIPT") &&
           !strcmp(getenv("ICK_EXPERIMENTAL_FRONTEND_RECEIPT"),"1"))
