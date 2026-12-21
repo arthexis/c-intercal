@@ -4,8 +4,8 @@
  * on bools. This also allows for compilers that define _Bool but not true or
  * false, etc.
  */
-// SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com>
-// SPDX-License-Identifier: GPL-2.0-or-later
+/* SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com> */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 
 /*@-redef@ -incondefs*/
 /*

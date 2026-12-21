@@ -1,7 +1,7 @@
 /* ick_lose.h --- error message strings */
 
-// SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com>
-// SPDX-License-Identifier: GPL-2.0-or-later
+/* SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com> */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 
 /*
  * Note: these error message texts, with one exception, are direct from

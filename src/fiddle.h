@@ -1,7 +1,7 @@
 /* fiddle.h -- functions implementing intercal's operators */
 
-// SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com>
-// SPDX-License-Identifier: GPL-2.0-or-later
+/* SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com> */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 
 /*@-exportlocal@*/ /* these are used, just in generated code */
 extern unsigned int ick_mingle(register unsigned int r, register unsigned int s);

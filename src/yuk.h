@@ -1,7 +1,7 @@
 /* yuk.h - header file for yuk.c and debugging versions of ick-wrap.c */
 
-// SPDX-FileCopyrightText: (C) Alex Smith
-// SPDX-License-Identifier: GPL-2.0-or-later
+/* SPDX-FileCopyrightText: (C) Alex Smith */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 
 #define YUK(t,u) yukline(t,u)
 #define YUKTERM yukterm()

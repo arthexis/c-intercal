@@ -10,7 +10,8 @@ for mode in "$stock" "$candidate"; do
   gcc -O2 -I"$mode" benchmarks/upstream/stash_contract.c "$mode/libick.a" -o "$out/stash-contract"
   "$out/stash-contract"
 done
-cp "$stock/fiddle.o" "$out/stock-select.o"
+ar p "$stock/libick.a" fiddle.o > "$out/stock-select.o"
+test -s "$out/stock-select.o"
 objcopy --redefine-sym ick_iselect=stock_iselect --keep-global-symbol=stock_iselect "$out/stock-select.o"
 gcc -O2 benchmarks/upstream/select_contract.c "$out/stock-select.o" "$candidate/libick.a" -o "$out/select-contract"
 "$out/select-contract"

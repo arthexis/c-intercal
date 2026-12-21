@@ -7,8 +7,8 @@
    only when compiling the degenerated code and unravel.c, and holds its
    previous contents during other files. */
 
-// SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com>
-// SPDX-License-Identifier: MIT-0
+/* SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com> */
+/* SPDX-License-Identifier: MIT-0 */
 
 #include <stdlib.h>
 #include <stdio.h>

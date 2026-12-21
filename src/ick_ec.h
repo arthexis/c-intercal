@@ -4,8 +4,8 @@ NAME
     ick_ec.h -- external call support between C and C-INTERCAL
 
 ***************************************************************************/
-// SPDX-FileCopyrightText: (C) Alex Smith
-// SPDX-License-Identifier: GPL-2.0-or-later
+/* SPDX-FileCopyrightText: (C) Alex Smith */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 
 /* The external calls to C work via ICK_EC_FUNCs; whenever a suckpoint is
    encountered, all ICK_EC_FUNCs are run with ick_global_checkmode set to 1,
