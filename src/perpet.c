@@ -708,6 +708,14 @@ static void find_intercal_base(char* chp)
  * @param ick_sysdir The ick data directory.
  * @note May (directly) call ick_lose() with IE127.
  */
+/* Opt-in diagnostics go to stderr, never into generated source or receipts. */
+static void native_explain(const char *reason)
+{
+  const char *option=getenv("ICK_EXPLAIN_NATIVE");
+  if (option && !strcmp(option,"1"))
+    (void) fprintf(stderr,"ICK_NATIVE: %s\n",reason);
+}
+
 /* Inspect only parsed user tuples, before automatic library inclusion.
  * Reject all unknown/observable constructs rather than prove them harmless. */
 static int native_prefix(void)
@@ -763,9 +771,15 @@ static int native_prefix(void)
       default: return 0;
     }
   }
-  /* Prevent ordinary fall-through into appended syslib. */
-  if (tp>tuples && tp[-1].type==GIVE_UP)
+  /* Prevent ordinary fall-through into appended syslib. An unconditional
+   * terminal RESUME transfers to a saved return address or raises the same
+   * runtime error as before; it cannot advance to the following statement.
+   * The scan above excludes MAYBE, abstention changes and computed transfers.
+   * Do not extend the proof to overloaded operand evaluation here. */
+  if (tp>tuples && (tp[-1].type==GIVE_UP ||
+      (tp[-1].type==RESUME && !opoverused && !tp[-1].initabstain)))
     native_flow_prefix=(int)(tp-tuples);
+  else native_explain("rejected: user statements may fall through into syslib");
   return calls ? native_flow_prefix : 0;
 }
 
@@ -836,8 +850,10 @@ static void check_syslib(/*@partial@*/ char *buffer,
 	    if (ick_findandfreopen(buffer, ick_sysdir, "r", argv0, stdin) == NULL)
 		ick_lose(IE127, 1, (const char*) NULL);
     if (native_flow_prefix &&
-        (lp->start != 1000 || !native_library_matches(stdin)))
+        (lp->start != 1000 || !native_library_matches(stdin))) {
+      native_explain("rejected: syslib is not byte-identical canonical binary syslib");
       native_arithmetic_prefix = native_flow_prefix = 0;
+    }
 #ifdef USE_YYRESTART
 	    yyrestart(stdin);
 #endif /* USE_YYRESTART */
@@ -1748,6 +1764,9 @@ static void run_optimiser(void)
   native_fusion_analyse();
   native_overflow_induction();
   compact_syslib_analyse();
+  if (native_flow_prefix)
+    native_explain(tuples[native_flow_prefix-1].type==RESUME ?
+                   "admitted: terminal RESUME" : "admitted: terminal GIVE UP");
   /* Emit only labels referenced by a native edge, including optional
    * fusion and forced-fallback configurations. Original L/case labels
    * are independent and must not be removed. */
