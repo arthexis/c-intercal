@@ -1,5 +1,8 @@
 /* sizes.h -- constants defining the numeric base for INTERCAL variations */
 
+// SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com>
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 extern int ick_Base;
 extern int ick_Small_digits;
 extern int ick_Large_digits;

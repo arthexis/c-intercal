@@ -4,25 +4,14 @@
  * on bools. This also allows for compilers that define _Bool but not true or
  * false, etc.
  */
+// SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com>
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 /*@-redef@ -incondefs*/
-#ifndef __bool_true_false_are_defined
-# if HAVE_STDBOOL_H >= 1
-#  include <stdbool.h>
-# else
-#  if !defined(HAVE__BOOL) || HAVE__BOOL < 1
-#   if HAVE_STDINT_H >= 1
-#    include <stdint.h>
-typedef int_fast8_t bool;
-#   else
-typedef int bool;
-#   endif
-#  else
-typedef _Bool bool;
-#  endif
-#  define true 1
-#  define false 0
-#  define __bool_true_false_are_defined 1
-# endif
-#endif
+/*
+ * Temporary hack until autonf 2.72 becoomes available.
+ * The problen is that autoconf-2.71 does not play well
+ * with GCC 15.
+ */
+#include <stdbool.h>
 /*@=redef =incondefs@*/

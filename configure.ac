@@ -6,7 +6,7 @@ dnl comments, then get a better mailer. (Sadly, the escape syntax to place
 dnl escaped parens into an email address no longer works with autoconf; the
 dnl problem is that it's passed to the shell in a variety of quoting styles,
 dnl and the shell gets confused by the backlashes.)
-AC_INIT([C-INTERCAL],[0.30],[[ais523(with a (comment))@nethack4.org]],[intercal])
+AC_INIT([C-INTERCAL],[0.35],[[ais523(with a (comment))@nethack4.org]],[intercal])
 AC_CONFIG_SRCDIR([src/perpet.c])
 AC_CONFIG_HEADERS([config.h:buildaux/configh.in])
 AC_CONFIG_AUX_DIR([buildaux])
@@ -14,12 +14,12 @@ AM_INIT_AUTOMAKE([foreign dist-bzip2 dist-xz tar-pax check-news
 		  subdir-objects no-texinfo.tex -Wall -Wno-override])
 
 dnl Information about this version of INTERCAL.
-PACKAGE_VERSION=0.29
+REPOSITORY_URL=`sed -n <control '/XBS-Repository-URL: */s///p'`
 
 dnl Checks for programs.
 AC_PROG_YACC
 dnl Don't assume yacc exists just because bison doesn't (wtf autoconf...)
-if test "x$YACC" == "xyacc"; then
+if test "x$YACC" = "xyacc"; then
 YACC=
 AC_CHECK_PROG([YACC],[yacc])
 fi
@@ -31,17 +31,15 @@ AC_PROG_LN_S
 AC_CHECK_TOOL([AR],[ar])
 AC_SUBST(AR)
 
-dnl Checks for libraries.
-
-dnl Checks for header files.
-AC_HEADER_STDC
 AC_HEADER_STDBOOL
-if test "x$ac_cv_header_stdbool_h" == "xyes"
+if test "x$ac_cv_header_stdbool_h" = "xyes"
 then
 HAVE_STDBOOL_H=1
 fi
-AC_CHECK_HEADERS([sys/time.h unistd.h stdarg.h])
+AC_CHECK_HEADERS([sys/time.h unistd.h])
+AC_CHECK_HEADERS([stdarg.h],[HAVE_STDARG_H=1])
 AC_CHECK_HEADERS([stdint.h],[HAVE_STDINT_H=1])
+AC_SUBST(HAVE_STDARG_H)
 AC_SUBST(HAVE_STDINT_H)
 AC_SUBST(HAVE_STDBOOL_H)
 
@@ -53,7 +51,20 @@ AC_C_CONST
 AC_C_VOLATILE
 AC_CHECK_SIZEOF([long long int],[0])
 AC_CHECK_SIZEOF([sig_atomic_t],[0],[[#include <signal.h>]])
-AC_HEADER_TIME
+m4_warn([obsolete],
+[Update your code to rely only on HAVE_SYS_TIME_H,
+then remove this warning and the obsolete code below it.
+All current systems provide time.h; it need not be checked for.
+Not all systems provide sys/time.h, but those that do, all allow
+you to include it and time.h simultaneously.])dnl
+AC_CHECK_HEADERS_ONCE([sys/time.h])
+# Obsolete code to be removed.
+if test $ac_cv_header_sys_time_h = yes; then
+  AC_DEFINE([TIME_WITH_SYS_TIME],[1],[Define to 1 if you can safely include both <sys/time.h>
+	     and <time.h>.  This macro is obsolete.])
+fi
+# End of obsolete code.
+
 AC_SYS_INTERPRETER
 AC_TYPE_SIZE_T
 AC_TYPE_UINT16_T
@@ -61,7 +72,7 @@ AC_TYPE_UINT32_T
 
 # Some compilers (correctly according to the standard, but dubiously for
 # actual use in code) dislike mixing _Bool and varargs.
-if test "x$ac_cv_type__Bool" == "xyes"
+if test "x$ac_cv_type__Bool" = "xyes"
 then
 HAVE__BOOL=1
 AC_MSG_CHECKING([[whether booleans can be passed via varargs]])
@@ -133,6 +144,7 @@ CFLAGS=$ICK_SAVECFLAGS
 dnl Substitutions.
 INCLUDE_HIDDEN_FROM_AUTOMAKE="include"
 AC_SUBST(PACKAGE_VERSION)
+AC_SUBST(REPOSITORY_URL)
 AC_SUBST(INCLUDE_HIDDEN_FROM_AUTOMAKE)
 
 AC_CONFIG_FILES([Makefile:buildaux/Makefile.in coopt.sh:src/cooptsh.in host.mak:buildaux/hostmak.in abcess.h:src/abcessh.in])
@@ -177,7 +189,7 @@ fi
 
 AC_DEFUN([GEN_BUILD_CMD_LINE],[
 BUILD_$1_ARG="FOO=BAR"
-if test ! "x$[]$1_FOR_BUILD" == x;
+if test ! "x$[]$1_FOR_BUILD" = x;
 then
   BUILD_$1_ARG="$1=$[]$1_FOR_BUILD";
 fi
@@ -192,7 +204,7 @@ GEN_BUILD_CMD_LINE(CPPFLAGS)
 GEN_BUILD_CMD_LINE(CPP)
 
 BUILD_MACHINE_ARG="FOO=BAR"
-if test ! "x$build_alias" == x;
+if test ! "x$build_alias" = x;
 then
   BUILD_MACHINE_ARG="--build=$build_alias"
 fi

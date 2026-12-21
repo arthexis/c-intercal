@@ -1,5 +1,8 @@
 /* ick_lose.h --- error message strings */
 
+// SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com>
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 /*
  * Note: these error message texts, with one exception, are direct from
  * the Princeton compiler (INTERCAL-72) sources (transmitted by Don Woods).
@@ -7,7 +10,7 @@
  *	PROGRAM ATTEMPTED TO EXIT WITHOUT ERROR MESSAGE
  * ESR's "THE NEXT STACK HAS RUPTURED!..." has been retained on the grounds
  * that it is more obscure and much funnier.  For context, find a copy of
- * Joe Haldeman's SF short story "A !Tangled Web", ick_first published in
+ * Joe Haldeman's SF short story "A !Tangled Web", first published in
  * Analog magazine in September 1981 and later anthologized in the author's
  * "Infinite Dreams" (Ace 1985).
  */

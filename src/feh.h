@@ -1,5 +1,8 @@
 /* feh.h -- compilation functions used by perpetrate.c and ick.y */
 
+// SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com>
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 /*@partial@*/ extern node *newnode(void);
 /*@partial@*/ extern node *cons(int type, /*@null@*/ /*@keep@*/ node *car, /*@null@*/ /*@keep@*/ node *cdr);
 extern unsigned long intern(int type, unsigned long index);

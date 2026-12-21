@@ -21,6 +21,15 @@ binary SELECT, guarded -N arithmetic and eleven-entry expansion.
 Arithmetic is opt-in (-b -OfN). Runtime improvements apply without
 -N; the nonbinary SELECT path is unchanged. No downstream pin changes.
 
+## Upstream 0.35 integration
+
+The current base is the upstream 0.35 release at
+71491996dd91b07572ff1a81cfdc5c9d9f5696b8. The 0.30 benchmark reports above
+remain historical. CI compares the checksum-verified pristine 0.35
+distribution with the fork overlay on that same release. The port preserves
+upstream's typed external-return callback call and our deterministic callback
+identifier, and uses the upstream parser's ownership of yydebug for WASM.
+
 ## Verification
 
 Use ci/build.sh /tmp/ick-verification, then ci/regress.sh on stock and

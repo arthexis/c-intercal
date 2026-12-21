@@ -1,7 +1,8 @@
 /* Header file for compiled OIL programs
-   Does name mangling, defines macros
-   Copyright (C) Alex Smith 2008
-   See oil.y for copyright conditions. */
+ *  Does name mangling, defines macros
+ */
+// SPDX-FileCopyrightText: (C) Alex Smith
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "config.h"
 #include <stdio.h>

@@ -1,5 +1,8 @@
 /* ick.h -- compilation types for intercal parser */
 
+// SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com>
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 #include "ick_bool.h"
 
 #ifdef ICKNOSEARCH

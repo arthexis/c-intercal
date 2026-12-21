@@ -16,6 +16,7 @@ config.h
 config.log
 config.status
 stamp-h1
+src/.dirstamp
 
 # Files produced to track the build process
 .deps
@@ -43,6 +44,7 @@ oil
 
 # C source files and includes in the top directory were copied there, ignore
 /*.[chyl]
+src/oil-oil.c
 
 # So were any copies of the INTERCAL libs and build cruft we might find here
 syslib.i
@@ -69,5 +71,6 @@ doc/*.pdf
 *.tar.gz
 *.tar.bz2
 *.tar.lzma
+.aider*
 
 __pycache__/

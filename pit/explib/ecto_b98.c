@@ -3,29 +3,9 @@
 NAME
     ecto_b98.c - glue code for linking .b98 files with .i files
 
-LICENSE TERMS
-    Copyright (C) 2008 Alex Smith
-
-    This program is free software; you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation; either version 2 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License
-    along with this program; if not, write to the Free Software
-    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
-
-    Note that this code is designed to be linked against a GPLv3 library
-    (producing a GPLv3 output), and therefore it is recommended that
-    modifications to this code are compatible with GPLv3, although this
-    is not a legal requirement.
-
 ***************************************************************************/
+// SPDX-FileCopyrightText: (C) Alex Smith
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 /* This is an expansion library designed to link with the Funge-98 interpreter
    cfunge (when compiled as a library); this is glue code which hooks into the

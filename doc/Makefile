@@ -1,6 +1,8 @@
 #
 # Makefile for the Intercal documentation
 #
+# SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com>
+# SPDX-License-Identifier: GPL-2.0-or-later
 
 # Making the original manual:
 # To see the Revised Manual, generate intercal.txt or intercal.ps
@@ -52,8 +54,8 @@ clean:
 	rm -f *.ps *.refs* ick.in* ick.txt RFC-DRAFT.txt ick.htm ick.pdf *.tmp
 	rm -rf html
 
-ick.inf: ick.txi fdl-1-2.txi
-	makeinfo -o ick.info ick.txi
+ick.inf: ick.texi fdl-1-2.texi
+	makeinfo -o ick.info ick.texi
 	-mv ick.info ick.inf
 
 RFC-DRAFT.txt: RFC-DRAFT.roff
@@ -67,9 +69,9 @@ RFC-DRAFT.txt: RFC-DRAFT.roff
 # a harmless warning.
 ickhtml:html/index.htm
 
-html/index.htm: ick.txi ickstyle.css fdl-1-2.txi tidy.cfg
+html/index.htm: ick.texi ickstyle.css fdl-1-2.texi tidy.cfg
 	rm -rf html
-	makeinfo --html -o html ick.txi
+	makeinfo --html -o html ick.texi
 	ls -1 html | perl -w fix83.pl | sh
 	perl -i.tmp -w fix83.pl html/*.htm
 	chmod u+w html/*.htm
@@ -78,8 +80,8 @@ html/index.htm: ick.txi ickstyle.css fdl-1-2.txi tidy.cfg
 
 # fixtoc.pl is used here to reformat the TOC to look good under the
 # multiple-part system (which makeinfo doesn't really know about).
-ick.htm: ick.txi ickstyle.css fdl-1-2.txi tidy.cfg
-	makeinfo --html --no-split --no-header --css-include=ickstyle.css -D notsplit -o ick.htm ick.txi
+ick.htm: ick.texi ickstyle.css fdl-1-2.texi tidy.cfg
+	makeinfo --html --no-split --no-header --css-include=ickstyle.css -D notsplit -o ick.htm ick.texi
 	-perl -i.tmp -w fixtoc.pl ick.htm
 	rm ick*.tmp
 	chmod u+w ick.htm
@@ -88,7 +90,7 @@ ick.htm: ick.txi ickstyle.css fdl-1-2.txi tidy.cfg
 # For some reason, ick.htm comes out of this readonly sometimes, which
 # is why the chmod seems to be needed. No idea why, though.
 
-ick.txt: ick.txi fdl-1-2.txi
-	makeinfo --plaintext -D notsplit -o ick.txt ick.txi
-ick.pdf: ick.txi fdl-1-2.txi
-	-texi2dvi -b -c -e -p -q ick.txi
+ick.txt: ick.texi fdl-1-2.texi
+	makeinfo --plaintext -D notsplit -o ick.txt ick.texi
+ick.pdf: ick.texi fdl-1-2.texi
+	-texi2dvi -b -c -e -p -q ick.texi

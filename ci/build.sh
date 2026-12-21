@@ -1,17 +1,35 @@
 #!/bin/sh
-# Build two disposable release trees from the verified 0.30 archive.
+# Build stock and fork trees from the verified C-INTERCAL 0.35 release.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(realpath "$1")
 mkdir -p "$work"
-curl -fsSL --max-time 60 https://deb.debian.org/debian/pool/main/i/intercal/intercal_0.30.orig.tar.gz -o "$work/upstream.tar.gz"
-echo "b38b62a61a3cb5b0d3ce9f2d09c97bd74796979d532615073025a7fff6be1715  $work/upstream.tar.gz" | sha256sum -c -
+sha256=b55e8edc68e2517a067a902766e2f57b97b502553fdcbae2b5ab2463ba58f0e1
+archive="$work/upstream.tar.gz"
+verify_archive() {
+   echo "$sha256  $archive" | sha256sum -c -
+}
+local_distfile=$(printenv ICK_DISTFILE || true)
+if [ -n "$local_distfile" ]; then
+   cp "$local_distfile" "$archive"
+   verify_archive
+else
+   verified=0
+   for url in https://distcache.freebsd.org/ports-distfiles/intercal-0.35.tar.gz \
+              http://www.catb.org/~esr/intercal/intercal-0.35.tar.gz; do
+     if curl -fsSL --max-time 45 "$url" -o "$archive" && verify_archive; then
+       verified=1
+       break
+     fi
+   done
+   test "$verified" = 1
+fi
 for mode in stock candidate; do
   mkdir "$work/$mode"
   tar -xzf "$work/upstream.tar.gz" -C "$work/$mode" --strip-components=1
   if [ "$mode" = candidate ]; then
-    # Overlay only tracked source changes; the archive supplies generated build files.
-    files=$(git -C "$root" diff --name-only 0.30 HEAD -- src buildaux/Makefile.am)
+    # Overlay the tracked source; the release archive supplies generated build files.
+    files=$(git -C "$root" ls-files -- src buildaux/Makefile.am)
     test -n "$files"
     for f in $files; do
       cp "$root/$f" "$work/$mode/$f"

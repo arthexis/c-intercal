@@ -8,24 +8,9 @@ DESCRIPTION
 and James M. Lyon.  There are several syntax extensions over the original
 INTERCAL-72 language.
 
-LICENSE TERMS
-    Copyright (C) 1996 Eric S. Raymond
-
-    This program is free software; you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation; either version 2 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License
-    along with this program; if not, write to the Free Software
-    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
-
 *****************************************************************************/
+// SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com>
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 %{
 #include "config.h"
@@ -49,7 +34,7 @@ static node *np;	/* variable for building node lists */
 extern int stbeginline;	/* line number of last seen preamble */
 static int thisline;	/* line number of beginning of current statement */
 
-extern int mark112;    /* AIS: Mark the tuple for W112 when it's created. */
+extern bool mark112;    /* AIS: Mark the tuple for W112 when it's created. */
 static int lineuid=65537; /* AIS: a line number not used anywhere else */
 static int cacsofar=0; /* AIS: Number of args in a CREATE statement */
 

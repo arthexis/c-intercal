@@ -1,7 +1,59 @@
 This is the long-form history of the project.  For the short form used
 to generate release announcements, see NEWS.
 
-== Repository head ==
+== Release 0.35 (by Eric S. Raymond) 13 Aug 2026 ==
+
+1. Code-hardening with ChatGPT 5.6 Sol
+
+2.  Extend the PIC NEXT stack in src/pick2.h.
+
+3. Safely render INTERCAL error messages
+
+4. Fix buffer overflow in lexer myatoi() and out-of-bounds in ick_lose()
+
+5. Fix an off-by one in myatoi buffer handling.
+
+6. Add the hello and fib examples.
+
+7. Address GitLab issue #10: test failure under Guix
+
+8. Tweak code generation to prevebt incompatible-pointer warnings.
+
+9. Address GitLab bug #9: HAVE_STDARG_H isn't set in generated C program
+
+== Release 0.34 (by Eric S. Raymond) 06 Apr 2026 ==
+
+1. Code hardening with ChatGPT5.2.
+
+2. Fixed some minor buffer-management issues.
+
+3. Work around a beef between autonf-2.71 and GCC 15
+
+== Release 0.33 (by Eric S. Raymond) 10 May 2024
+
+1. Enable compilation with more optimization flags.
+
+2. Minor fixes for GCC10 (bool/int type errors),
+
+3. Remove bashisms from configure.
+
+== Release 0.32 (by Eric S. Raymond) 8 Geb 2024 ==
+
+1. Minor repairs to allow building under current GCC.
+
+2. New programs fizzbuzz.i and quine2.i in the Pit.
+
+3. Befunge interface library build is disabled until it can be debugged.
+
+== Release 0.31 (by Eric S. Raymond) 12 Jun 2019 ==
+
+1. Added flex-2.6.3 compatibility fix by Nicholas Vinson <nvinson234@gmail.com>
+
+2. Added guess/i documentation by Brendan Gregg <bgregg@netflix.com>
+
+3. Project is now hosted at GitLab.
+
+== Release 0.30 (by Alex Smith, Eric S. Raymond) 2 Apr 2015 ==
 
 === Changes by Eric S. Raymond ===
 

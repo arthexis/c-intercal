@@ -31,8 +31,8 @@ The files included are:
 |COPYING                | copyright and licence information
 |MANIFEST               | a list of all files in the distribution
 |doc/READ.ME            | historical notes on the docs
-|doc/ick.txi            | the Revamped Manual sources, a newer manual
-|doc/fdl-1-2.txi        | the GNU FDL version 1.2 in Texinfo format
+|doc/ick.texi           | the Revamped Manual sources, a newer manual
+|doc/fdl-1-2.texi       | the GNU FDL version 1.2 in Texinfo format
 |doc/ick.txt            | the Revamped Manual in plain text format
 |doc/ick.info*          | the Revamped Manual in Info format
 |doc/ickstyle.css       | styling rules for the Revamped Manual in HTML
@@ -146,10 +146,10 @@ use it... the default is -wimpmode (i.e. NOT wimp mode)."
 
 == Spreading the Blame ==
 
-There is an INTERCAL Resource Page at http://www.catb.org/intercal, and another
+There is an INTERCAL Resource Page at http://www.catb.org/esr/intercal, and another
 at http://intercal.freeshell.org; http://c.intercal.org.uk contains a few
 bare-bones details about this compiler in particular.  All point at the same
-C-INTERCAL repository, which lives at git://gitorious.org/intercal/intercal.git;
+C-INTERCAL repository, which lives at https://gitlab.com/esr/intercal;
 the freeshell page also distributes CLC-INTERCAL, a variant implementation.
 
 There is, in addition, an occasionally active USENET newsgroup devoted to the
@@ -254,7 +254,14 @@ skeleton file which is explicitly *not* GPLed in order to avoid the
 (possibly mythical) "license virus" effect, and the Revamped Manual,
 which is licenced under the GNU Free Documentation Licence version
 1.2.  See the file COPYING for details on the General Public License,
-and the file doc/fdl-1-2.txi (which is also included as a chapter in
+and the file doc/fdl-1-2.texi (which is also included as a chapter in
 each of the compiled versions of the documentation, in case you don't
 feel like reading Texinfo) for information on the GNU Free
 Documentation Licence.
+
+== Packages ==
+
+This code is commonly packaged as "intercal" or "c-intercal".
+
+image:https://repology.org/badge/vertical-allrepos/intercal.svg[Repology
+package status]

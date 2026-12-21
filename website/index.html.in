@@ -99,7 +99,8 @@ internals</a>.</p>
 
 <h2>Source Code</h2>
 
-<p>The INTERCAL codebase is available for git cloning at: <a href="http://gitorious.org/intercal/intercal">git://gitorious.org/intercal/intercal.git</a></p>
+<p>The INTERCAL codebase is available for git cloning at:
+<a href="REPOSITORY_URL">REPOSITORY_URL</a></p>
 
 <p>You should find the latest distribution tarball 
 <a href="intercal-PACKAGE_VERSION.tar.gz">here</a>.</p>
@@ -215,6 +216,8 @@ these pages and this one are maintained by <a
 href="http://www.catb.org/~esr">Eric S. Raymond</a>, who also
 maintains a large collection of open-source software you may find
 stimulating.</p>
+
+<p>Support INTERCAL: <a href="https://www.patreon.com/bePatron?u=962938" data-patreon-widget-type="become-patron-button">Become a Patreon patron!</a><script async src="https://c6.patreon.com/becomePatronButton.bundle.js"></script></p>
 
 </div>
 </body>
