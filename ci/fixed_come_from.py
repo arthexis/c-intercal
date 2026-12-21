@@ -51,11 +51,40 @@ def check_errors(work, name, source, code, status):
     assert details[0] == status and code in details[2], (name, details)
 
 
+def check_unconditional(work, expected):
+    # Same sieve and selector. Remove the toggle, use the ordinary exit,
+    # and let the successful selector reach its fixed COME FROM directly.
+    source = fixture.replace("PLEASE ", "")
+    body, handler = source.split("(20024) DO FORGET #1\n")
+    assert handler == "DO ABSTAIN FROM (20026)\nDO (20022) NEXT\nDO GIVE UP\n"
+    body = body.replace("DO REINSTATE (20026)\n", "")
+    body = body.replace("DO (20024) NEXT\n", "DO (20005) NEXT\n")
+    body = body.replace("(20022) DO FORGET #1\nDO (20005) NEXT\n",
+                        "(20022) DO FORGET #1\n")
+    assert "ABSTAIN" not in body and "REINSTATE" not in body
+    source = "\n".join(line.replace("DO ", "PLEASE DO ", 1) if i % 4 == 0 else line
+                       for i, line in enumerate(body.splitlines())) + "\n"
+    fallback, plain = compile_case(work, "unconditional-off", source, False)
+    native, optimized = compile_case(work, "unconditional-on", source, True)
+    forced, _ = compile_case(work, "unconditional-forced", source, True,
+                             cflags=("-DICK_DISABLE_NATIVE_FLOW",
+                                     "-DICK_DISABLE_INDUCTION"))
+    assert "guarded native flow" not in plain
+    assert "guarded native flow" in optimized
+    assert "proved overflow induction bounds" in optimized
+    assert re.search(r"/\* line \d+ is a suck point[^\n]*\n\s*\{\s*goto C\d+;",
+                     optimized)
+    for exe in (fallback, native, forced):
+        assert run(exe)[:2] == (0, expected)
+        assert run(exe, False) == run(fallback, False)
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="ick-fixed-reverse-") as tmp:
         work = Path(tmp)
         expected = "".join(f"{x}\n" for x in range(2, 65536)
                            if all(x % i for i in range(2, math.isqrt(x) + 1))).encode()
+        check_unconditional(work, expected)
         stock, plain = compile_case(work, "fallback", fixture, False)
         fast, optimized = compile_case(work, "native", fixture, True)
         forced, _ = compile_case(work, "force-flow-fallback", fixture, True,
@@ -108,7 +137,7 @@ def main():
         text = "\n".join(line.replace("DO ", "PLEASE DO ", 1) if i % 4 == 0 else line
                          for i, line in enumerate(prefix))
         check_errors(work, "full-next-stack", text + "\n" + fixture, b"ICL123I", 123)
-    print("fixed COME FROM: prime oracle, live ABSTAIN, forced fallback and diagnostics passed")
+    print("fixed COME FROM: unguarded and ABSTAIN paths, prime oracle, fallback and diagnostics passed")
 
 
 if __name__ == "__main__":
