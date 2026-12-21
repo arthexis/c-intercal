@@ -48,6 +48,9 @@ jobs:
       - name: Induction and shallow-stack differential contracts
         if: always() && steps.build.outcome == 'success'
         run: python3 benchmarks/upstream/induction_contract.py --tree "$RUNNER_TEMP/build/candidate" --output "$RUNNER_TEMP/results/induction-contract.json"
+      - name: Terminal RESUME native scan contracts
+        if: always() && steps.build.outcome == 'success'
+        run: python3 benchmarks/upstream/terminal_resume_contract.py --tree "$RUNNER_TEMP/build/candidate" --output "$RUNNER_TEMP/results/terminal-resume-contract.json"
       - name: Fused arithmetic and overflow induction contracts
         if: always() && steps.build.outcome == 'success'
         run: python3 benchmarks/upstream/fusion_contract.py --tree "$RUNNER_TEMP/build/candidate" --output "$RUNNER_TEMP/results/fusion-contract.json"

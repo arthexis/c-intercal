@@ -81,7 +81,10 @@ def main():
                   ("backtracking",(a.source/"pit/tests/permute.i").read_text(),False,None,["-b","-m"],"-lickmt")]
     else:
         for path in sorted((HERE/"arithmetic-fixtures").glob("*.i")):
-            fixtures.append((path.stem,path.read_text(),path.stem in ("overflow","multiply-overflow"),None,["-b","-Of"],"-lick"))
+            # The closed final RESUME fixture is eligible; retain its output oracle.
+            eligible = path.stem in ("overflow", "multiply-overflow", "next-resume")
+            value = b"25\n" if path.stem == "next-resume" else None
+            fixtures.append((path.stem,path.read_text(),eligible,value,["-b","-Of"],"-lick"))
         fixtures += [("alias",source("alias",20,batches=25),True,b"500\n",["-b","-Of"],"-lick")]
     rows=[]
     with tempfile.TemporaryDirectory(prefix="ick-contract-") as tmp:

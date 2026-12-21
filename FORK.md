@@ -69,3 +69,14 @@ Comments/literals are not calls. No C is generated, no linker is run and
 no program is executed. Only one binary-base .i input is accepted; normal
 compiler flags and behavior are unchanged. This is discovery, not full
 semantic validation: consumers must still compile the original program.
+
+### Native admission diagnostics
+
+Set `ICK_EXPLAIN_NATIVE=1` with `-b -OfN` to print the user-code boundary
+decision to stderr. A final, unconditional RESUME closes that boundary
+without a synthetic GIVE UP: it transfers control or reports the same stack
+error as before. A potentially skipped final RESUME, overloaded terminal
+operand, or possible fall-through does not satisfy this proof. The canonical
+syslib check and all per-edge runtime guards still apply. The focused
+`benchmarks/upstream/terminal_resume_contract.py` check compares the original
+backend, native backend and forced control-flow fallback.
