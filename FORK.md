@@ -71,3 +71,15 @@ operand, or possible fall-through does not satisfy this proof. The canonical
 syslib check and all per-edge runtime guards still apply. The focused
 `benchmarks/upstream/terminal_resume_contract.py` check compares the original
 backend, native backend and forced control-flow fallback.
+
+### Experimental flat array scan
+
+Compile with `ICK_EXPERIMENTAL_SCAN_LOOP=1 ick -b -OfN` to try a closed,
+positive-stride scan that conditionally reads out numeric indices from
+a small rank-one array. The compiler checks the balanced scan graph.
+The generated code checks bounds, layout, stride alignment and runtime
+observability before the first fast-path iteration. The final two
+iterations stay on the ordinary path to materialize exit state.
+This experiment is off by default and does not issue a frontend cache
+receipt. The scan-region differential checks exercise independent masks,
+stride two, exit registers, out-of-bounds diagnostics and forced fallback.
