@@ -2,6 +2,8 @@ $L
 /* $A.c -- generated PIC C-code file for INTERCAL program $A.i */
 
 /* This code is explicitly *not* GPLed.  Use, abuse, and redistribute freely */
+/* SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com> */
+/* SPDX-License-Identifier: MIT-0 */
 
 $M
 $E

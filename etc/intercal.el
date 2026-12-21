@@ -27,6 +27,9 @@
 ;; constants, and added support for TRY AGAIN, ONCE, AGAIN, and Font Lock.
 ;; I added support for M-x compile so it could compile INTERCAL programs
 ;; correctly (assuming that ick has been installed).
+;;
+;; SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com>
+;; SPDX-License-Identifier: GPL-2.0-or-later
 
 ;; 	$Id: intercal.el,v 1.5 1996/11/14 04:02:00 esr Exp $
 

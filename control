@@ -3,7 +3,7 @@
 
 Package: intercal
 
-Description: a compiler for the INTERCAL language
+Description: A compiler for the INTERCAL language.
  INTERCAL is the original esoteric language, a farrago of features
  that will test the mettle of any programmer and bend the minds of
  most. The INTERCAL suite includes not just a compiler and debugger
@@ -11,13 +11,10 @@ Description: a compiler for the INTERCAL language
 
 Homepage: http://www.catb.org/~esr/intercal
 
-XBS-Repository-URL: http://thyrsus.com/gitweb/?p=intercal.git
+XBS-Packaged-As: intercal
 
-XBS-Clone-From: git@thyrsus.com:intercal
+XBS-Repository-URL: https://gitlab.com/esr/intercal
 
-XBS-Freecode-Tags: language, retrocomputing, parody, hacker culture
-
-Destinations: freecode,mailto:mam@theory.stanford.edu, mailto:ais523@bham.ac.uk, mailto:design@adastragames.com, mailto:albaugh@employees.org
+#XBS-Project-Tags: language, retrocomputing, parody, hacker culture
 
 XBS-VC-Tag-Template: %(version)s
-

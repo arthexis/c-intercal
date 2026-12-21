@@ -747,7 +747,7 @@ Increment the version number; if you add any new features, increment the
 major version number (after the decimal point) and drop the minor version
 number (before the decimal point) to 0, and otherwise increment the minor
 version number.  You have to update the version number in the following
-files: @file{configure.ac}, @file{configure}, and @file{doc/ick.txi}.  You
+files: @file{configure.ac}, @file{configure}, and @file{doc/ick.texi}.  You
 also have to rename the installation directory to reflect the new version
 number.
 
@@ -4684,7 +4684,10 @@ Double-oh-sevens are not randomised, but instead depend merely on
 whether the probability given is greater than 50% or not.
 
 @item
-The NEXT stack is limited to 16 entries rather than the usual 80.
+The NEXT stack holds the usual 80 entries by default.  On devices with less
+RAM, define @code{ICK_MAXNEXT} in @file{pick1.h} to select a smaller limit.
+Exceeding the configured limit invokes the PIC error handler rather than
+overwriting memory.
 
 @item
 @code{ABSTAIN} and @code{REINSTATE} still work, but cannot be computed
@@ -7116,7 +7119,7 @@ linking a C file to either of those libraries unless the original
 @file{syslibc.c} and @file{compunex.c} are explicitly public domain.
 Also, this manual, and the files that are the source code for creating
 it, are licensed under the GNU Free Documentation License rather than
-the GPL, and the licenses themselves (@file{fdl-1-2.txi} and
+the GPL, and the licenses themselves (@file{fdl-1-2.texi} and
 @file{COPYING.txt}) are licensed under a license that allows verbatim
 redistribution but not creation of derivative works.  All other files,
 though (including the @command{man} pages, which are not part of
@@ -7134,7 +7137,7 @@ the GPL, see the file @file{COPYING.txt} in the distribution.
 @cindex GNU Free Documentation License
 @cindex Free Documentation License
 
-@include fdl-1-2.txi
+@include fdl-1-2.texi
 
 @node Main Index
 @unnumbered Index

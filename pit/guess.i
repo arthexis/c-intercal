@@ -14,8 +14,8 @@ NOTE		jick guess.i
 NOTE
 NOTE 20-Oct-2004	Brendan Gregg	Created this.
 NOTE
-NOTE Original is at http://users.tpg.com.au/adsln4yb/guessinggame.html
-NOTE nexxt to many implementations in other languages.
+NOTE Original is at http://www.brendangregg.com/guessinggame.html
+NOTE next to many implementations in other languages.
 
 	DO .11 <- #0
 	PLEASE ABSTAIN FROM FORGETTING

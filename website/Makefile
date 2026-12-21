@@ -6,9 +6,10 @@ clean:
 	rm -f README.html NEWS.html BUGS.html THEORY.html index.html
 
 VERSION=$(shell cd .. && make echo-version)
+REPOSITORY_URL=$(shell cd .. && make echo-repository-url)
 
 index.html: index.html.in
-	@echo "define(PACKAGE_VERSION, ${VERSION})" | m4 - index.html.in >index.html
+	@echo "define(PACKAGE_VERSION, ${VERSION})define(REPOSITORY_URL, ${REPOSITORY_URL})" | m4 - index.html.in >index.html
 
 README.html: ../README
 	asciidoc - <../README >README.html
@@ -19,7 +20,7 @@ NEWS.html: ../NEWS
 THEORY.html: ../doc/THEORY.txt
 	asciidoc - <../doc/THEORY.txt >THEORY.html
 
-../doc/ick.htm: ../doc/ick.txi
+../doc/ick.htm: ../doc/ick.texi
 	cd ../doc; make ick.htm
 ../doc/intercal.ps: ../doc/intercal.mm
 	cd ../doc; make intercal.ps

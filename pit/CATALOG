@@ -160,6 +160,14 @@ by Malcom Ryan
   			between threads.  Simply reads in a list of
 			numbers (terminated by ZERO) and writes them out.
 
+by Ferdinand A. Cuenca
+  fizzbuzz.i            The notorious FizzBuzz function so beloved of
+                        interviewers.
+
+by Frederic Stark
+   quine2.i             Second, different implementation of a quine. 
+
+
 The programs test16bit.i, testarray.i, testcf.i, testlib2.i, limits.*,
 testops*i, were all written by Louis Howell.  Of these, testcf.i might
 be considered an interesting puzzle---try to figure out what it's

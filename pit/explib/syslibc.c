@@ -8,6 +8,8 @@
  * Written originally by Alex Smith, and released to the public
  * domain. This library comes with NO WARRANTY.
  */
+// SPDX-FileCopyrightText: (C) Alex Smith
+// SPDX-License-Identifier: MIT-0
 
 #include <ick_ec.h>
 #include <stdio.h>

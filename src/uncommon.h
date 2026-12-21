@@ -1,5 +1,8 @@
 /* uncommon.h -- declarations for uncommon.c and C files linked to it */
 
+// SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com>
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 #include "config.h"
 
 #include "ick_bool.h"

@@ -8,24 +8,9 @@ DESCRIPTION
    for the INTERCAL compiler. Optimizations (formerly in this file)
    were split into dekludge.c.
 
-LICENSE TERMS
-    Copyright (C) 1996 Eric S. Raymond
-
-    This program is free software; you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation; either version 2 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License
-    along with this program; if not, write to the Free Software
-    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
-
 ****************************************************************************/
+// SPDX-FileCopyrightText: (C) Eric S. Raymond <esr@thyrsus.com>
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*LINTLIBRARY */
 #include "config.h"
 #include <stdio.h>
@@ -1297,7 +1282,9 @@ static void revprexpr(node *np, FILE *fp, node *target)
       ooprvar(np, fp, 0);
       (void) fprintf(fp,".set(");
       prexpr(target, fp, 0);
-      (void) fprintf(fp,",os%dspot%lu);\n",
+      /* C23 treats () as (void), so convert the setter to the callback's
+         opaque function-pointer type explicitly. */
+      (void) fprintf(fp,",(void (*)(void))os%dspot%lu);\n",
 		     ((np->opcode==ick_TWOSPOT)?1:0)+1, np->constant);
     }
     else if(!pickcompile)
@@ -2352,7 +2339,8 @@ void emit(tuple *tn, FILE *fp)
 	  ooprvar(tn->u.node->lval, fp, 1);
 	  (void) fprintf(fp,".set(");
 	  prexpr(tn->u.node->rval, fp, 1);
-	  (void) fprintf(fp,",os%dspot%lu);\n",
+	  /* See the corresponding callback conversion in revprexpr(). */
+	  (void) fprintf(fp,",(void (*)(void))os%dspot%lu);\n",
 			 ((tn->u.node->lval->opcode==ick_TWOSPOT)?1:0)+1,
 			 tn->u.node->lval->constant);
 	}
@@ -3243,7 +3231,9 @@ void emitslat(FILE* fp)
     fprintf(fp,
 	    "void ick_os%lx(%s a, void(*f)())\n{\n  static int l=0;\n"
 	    "  if(l)\n  {\n    if(!f) ick_lose(IE994, ick_lineno, (const char *)NULL);\n"
-	    "    f(a,0);\n    return;\n  }\n  l=1;\n",
+	    /* Recover the setter's real type before calling through it. */
+	    "    ((void (*)(ick_type32, void (*)(void)))f)(a,0);\n"
+	    "    return;\n  }\n  l=1;\n",
 	    callback_id((unsigned long)np),t);
     temp=cons(C_A, 0, 0);
     revprexpr(np, fp, temp); /* revprexpr can't free */
