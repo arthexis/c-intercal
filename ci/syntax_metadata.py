@@ -40,3 +40,6 @@ with tempfile.TemporaryDirectory() as tmp:
                          cwd=tmp, env=env, capture_output=True, timeout=15)
     assert bad.returncode != 0 and not bad.stdout, bad
     print("native syntax metadata contract passed")
+
+subprocess.run([sys.executable, Path(__file__).resolve().parents[1] /
+                "benchmarks/upstream/scalar_contract.py", tree], check=True)
