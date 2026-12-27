@@ -44,3 +44,12 @@ All output is checked against independent oracles. Session setup is separate;
 stage timings cover queueing, dependency validation, frontend lookup/generation,
 preprocessing, object lookup/build/restore/publication and linking. Timing is
 not a correctness gate.
+
+New objects wait for a successful link. A session reads the executable and
+validates dependencies before publishing eligible misses together in one
+SQLite transaction. Validation runs again before commit and after publication.
+A failed insert rolls back the batch, including clock and eviction changes.
+The compiled result remains usable on a recoverable SQLite write error.
+Lookup touches and removal of corrupt rows remain independent transactions.
+The quota still applies to individual rows. Session timing reports the
+combined transaction under `cache_publish_ms`.

@@ -90,7 +90,7 @@ class PersistentCache:
         try:
             self.db.execute("BEGIN IMMEDIATE")
             row=self.db.execute("SELECT sha,data FROM objects WHERE key=?",(key,)).fetchone()
-            if row and digest(row[1])==row[0]:
+            if row and isinstance(row[1],bytes) and digest(row[1])==row[0]:
                 self.db.execute("UPDATE clock SET tick=tick+1 WHERE id=1")
                 self.db.execute("UPDATE objects SET touched=(SELECT tick FROM clock) WHERE key=?",(key,))
                 data=row[1]
@@ -98,24 +98,32 @@ class PersistentCache:
                 self.db.execute("DELETE FROM objects WHERE key=?",(key,));data=None
             self.db.execute("COMMIT");return data
         except sqlite3.Error:
-            if self.db.in_transaction:self.db.rollback()
             return None
+        finally:
+            if self.db.in_transaction:self.db.rollback()
     def publish(self,key,data):
-        with self.lock:return self._publish(key,data)
-    def _publish(self,key,data):
-        if len(data)>min(self.max_bytes,8*1024*1024):return
+        self.publish_batch([(key,data)])
+    def publish_batch(self,entries,validate=None):
+        if not entries or any(len(data)>min(self.max_bytes,8*1024*1024)
+                              for _,data in entries):return
+        with self.lock:self._publish(entries,validate)
+    def _publish(self,entries,validate):
         try:
             self.db.execute("BEGIN IMMEDIATE")
-            self.db.execute("UPDATE clock SET tick=tick+1 WHERE id=1")
-            self.db.execute("INSERT OR REPLACE INTO objects VALUES(?,?,?,(SELECT tick FROM clock))",(key,digest(data),data))
+            for key,data in entries:
+                self.db.execute("UPDATE clock SET tick=tick+1 WHERE id=1")
+                self.db.execute("INSERT OR REPLACE INTO objects VALUES(?,?,?,(SELECT tick FROM clock))",(key,digest(data),data))
             while True:
                 n,size=self.db.execute("SELECT count(*),coalesce(sum(length(data)),0) FROM objects").fetchone()
                 if n<=self.limit and size<=self.max_bytes:break
                 self.db.execute("DELETE FROM objects WHERE key=(SELECT key FROM objects ORDER BY touched,key LIMIT 1)")
+            if validate is not None:validate()
             self.db.execute("COMMIT")
         except sqlite3.Error:
+            return
+        finally:
             if self.db.in_transaction:self.db.rollback()
-    def build(self,cwd,source,include,library,exe,level="-Og",reuse=True,stages=None,validate=None):
+    def build(self,cwd,source,include,library,exe,level="-Og",reuse=True,stages=None,validate=None,pending=None):
         if level not in ("-Og","-O0","-O1","-O2"):raise ValueError("unsupported flags")
         cwd=Path(cwd).resolve();exe=Path(exe).absolute()
         exe.unlink(missing_ok=True)
@@ -141,15 +149,20 @@ class PersistentCache:
                 q=self.call([level,"-frandom-seed="+key,"-x","cpp-output","-c","-","-o",str(obj)],cwd,data)
                 diag+=q.stderr
                 stages["object_compile_ms"]=(time.perf_counter_ns()-start)/1e6
+                clean_object=not q.stderr and not q.stdout
                 validate()
-                if reuse and not q.stderr and not q.stdout:
-                    start=time.perf_counter_ns()
-                    self.publish(key,obj.read_bytes())
-                    stages["object_publish_ms"]=(time.perf_counter_ns()-start)/1e6
             if hit:stages["object_restore_ms"]=(time.perf_counter_ns()-start)/1e6
             start=time.perf_counter_ns()
             q=self.call([str(obj),str(library),"-o",str(out)],cwd)
             stages["link_ms"]=(time.perf_counter_ns()-start)/1e6
             validate()
             os.replace(out,exe)
+            if reuse and not hit and clean_object and not diag and not q.stderr and not q.stdout:
+                entry=(key,obj.read_bytes())
+                if pending is None:
+                    start=time.perf_counter_ns()
+                    self.publish(*entry)
+                    stages["object_publish_ms"]=(time.perf_counter_ns()-start)/1e6
+                else:
+                    pending.append(entry)
             return hit,diag+q.stderr

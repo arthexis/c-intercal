@@ -28,6 +28,10 @@ def main():
         h.write_text("#define VALUE 3\n");check("eviction",False,8)
         cache.db.execute("UPDATE objects SET data=x'00'")
         check("corrupt",False,8);check("repair",True,8)
+        cache.db.execute("UPDATE objects SET data=NULL")
+        check("null-payload",False,8)
+        assert not cache.db.in_transaction
+        check("null-repair",True,8)
         cache.identity="changed-fingerprint";check("fingerprint-key-change",False,8);cache.identity=fp
         cache.db.execute("DELETE FROM objects")
         cache.close()
