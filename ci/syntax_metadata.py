@@ -43,3 +43,5 @@ with tempfile.TemporaryDirectory() as tmp:
 
 subprocess.run([sys.executable, Path(__file__).resolve().parents[1] /
                 "benchmarks/upstream/scalar_contract.py", tree], check=True)
+subprocess.run([sys.executable, Path(__file__).resolve().parents[1] /
+                "benchmarks/upstream/scalar_wasm_contract.py", tree], check=True)
