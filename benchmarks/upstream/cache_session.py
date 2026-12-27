@@ -83,14 +83,15 @@ class CompilerSession:
         validate()
         f=slot/"program.i";c=slot/"program.c";exe=slot/"program"
         for p in (c,exe):p.unlink(missing_ok=True)
-        f.write_bytes(source)
+        pending=[]
         key=digest(repr(("ick-frontend-v1",self.cache.identity,str(slot),
                  sorted(self.env.items()),"-b -OfN -c")).encode()+b"\0"+source)
-        t=time.perf_counter_ns()
-        data=self.cache.lookup(key) if reuse else None
-        stages["frontend_lookup_ms"]=ms(t)
-        front_hit=data is not None;admitted=front_hit;diagnostics=b"";out=b""
         try:
+            f.write_bytes(source)
+            t=time.perf_counter_ns()
+            data=self.cache.lookup(key) if reuse else None
+            stages["frontend_lookup_ms"]=ms(t)
+            front_hit=data is not None;admitted=front_hit;diagnostics=b"";out=b""
             t=time.perf_counter_ns()
             if front_hit:c.write_bytes(data)
             else:
@@ -104,14 +105,18 @@ class CompilerSession:
             stages["frontend_ms"]=ms(t)
             validate()
             hit,diag=self.cache.build(slot,c,self.tree,self.tree/"libick.a",exe,
-                      level=level,reuse=reuse,stages=stages,validate=validate)
+                      level=level,reuse=reuse,stages=stages,validate=validate,pending=pending)
             diagnostics+=diag
             if reuse and admitted and not front_hit and not diagnostics:
-                validate();t=time.perf_counter_ns();self.cache.publish(key,data)
-                stages["frontend_publish_ms"]=ms(t)
-            validate()
+                pending.append((key,data))
             result=dict(executable=exe.read_bytes(),frontend_hit=front_hit,object_hit=hit,
                         admitted=admitted,stdout=out,stderr=diagnostics,stages=stages)
+            validate()
+            if pending:
+                t=time.perf_counter_ns()
+                self.cache.publish_batch(pending,validate)
+                stages["cache_publish_ms"]=ms(t)
+                validate()
             stages["total_ms"]=ms(start)
             return result
         finally:

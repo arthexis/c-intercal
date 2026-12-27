@@ -54,6 +54,42 @@ def main():
             controls(tree,d,rows)
     a.output.write_text(json.dumps(rows,indent=2)+"\n")
 def controls(tree,d,rows):
+    with CompilerSession(tree,d/"atomic",workers=1) as s:
+        db=s.cache.db
+        src=source("alias",200).encode()
+        slot=s.root/"slot-0"
+        def clean():
+            assert not db.in_transaction
+            assert not db.execute("SELECT count(*) FROM objects").fetchone()[0]
+            assert not db.execute("SELECT tick FROM clock").fetchone()[0]
+            assert not list(slot.iterdir())
+        # Force the real linker to fail after compiling a cacheable object.
+        call=s.cache.call
+        def missing_library(args,*rest,**kw):
+            if str(tree/"libick.a") in args:
+                args=[str(d/"missing.a") if a==str(tree/"libick.a") else a for a in args]
+            return call(args,*rest,**kw)
+        s.cache.call=missing_library
+        try:s.compile(src)
+        except subprocess.CalledProcessError as exc:assert b"missing.a" in exc.stderr
+        else:raise AssertionError("missing library linked")
+        finally:s.cache.call=call
+        clean()
+        # Fail the second insertion. The first artifact and clock must roll back.
+        db.execute("""CREATE TEMP TRIGGER abort_pair BEFORE INSERT ON objects
+                      WHEN (SELECT count(*) FROM objects)=1
+                      BEGIN SELECT RAISE(ABORT,'second insert'); END""")
+        r=s.compile(src)
+        assert r["admitted"] and execute(d,r)[1]==b"200\n"
+        clean()
+        db.execute("DROP TRIGGER abort_pair")
+        prime=s.compile(src)
+        assert not prime["frontend_hit"] and not prime["object_hit"]
+        warm=s.compile(src)
+        assert warm["frontend_hit"] and warm["object_hit"]
+        assert execute(d,r)==execute(d,prime)==execute(d,warm)
+        assert not list(slot.iterdir())
+        rows.append(dict(case="link-failure-and-pair-rollback",passed=True))
     # Deterministic admission controls with a barrier, not a timing race.
     with CompilerSession(tree,d/"parallel",workers=2) as s:
         original=s._build;entered=threading.Barrier(3);release=threading.Event()
