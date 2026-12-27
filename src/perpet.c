@@ -2847,6 +2847,63 @@ static void metadata_array(const char *name, const unsigned char *seen)
   printf("]");
 }
 
+/* Private, closed straight-line binary subset. External names survive
+ * changes to the parser's allocation order. Zero is reserved for no slot. */
+static bool scalar_ir;
+static unsigned long scalar_name(const node *n)
+{
+  atom *a;
+  if (n && n->opcode == ick_ONESPOT)
+    for (a = oblist; a < obdex; ++a)
+      if (a->type == ick_ONESPOT && a->intindex == n->constant &&
+          a->extindex <= 65535) return a->extindex;
+  return 0;
+}
+
+static int emit_scalar_ir(void)
+{
+  tuple *t;
+  int pass;
+  /* Validate the whole program before emitting any records. */
+  for (pass = 0; pass < 2; ++pass) {
+    if (pass) puts("ick-scalar-v1");
+    for (t = tuples; t->type; ++t) {
+      node *n = t->u.node;
+      unsigned long dst = 0, src = 0;
+      const char *op;
+      if (t->label || t->exechance != 100 || t->maybe || t->preproc ||
+          t->initabstain || t->setweave || t->onceagainflag != onceagain_NORMAL)
+        goto unsupported;
+      if (t->type == GIVE_UP && !t[1].type) op = "stop";
+      else if (t->type == GETS || t->type == READ_OUT) {
+        if (!n) goto unsupported;
+        if (t->type == GETS) {
+          dst = scalar_name(n->lval);
+          if (!dst) goto unsupported;
+          n = n->rval;
+        } else {
+          if (n->rval) goto unsupported;
+          n = n->lval;
+        }
+        if (n && n->opcode == MESH && n->constant <= 65535) {
+          src = n->constant;
+          op = dst ? "set" : "print";
+        } else {
+          src = scalar_name(n);
+          if (!src) goto unsupported;
+          op = dst ? "copy" : "out";
+        }
+      } else goto unsupported;
+      if (pass) printf("%d %s %lu %lu\n", t->ick_lineno, op, dst, src);
+    }
+    if (t == tuples || t[-1].type != GIVE_UP) goto unsupported;
+  }
+  return EXIT_SUCCESS;
+unsupported:
+  fprintf(stderr, "unsupported ick-scalar-v1 statement %ld\n", (long)(t-tuples)+1);
+  return EXIT_FAILURE;
+}
+
 static int emit_syntax_metadata(void)
 {
   static unsigned char definitions[65536], calls[65536], other[65536],
@@ -2916,7 +2973,8 @@ int main(int argc, char *argv[])
     compiler = CC;
 
   /* Parse the options. */
-  if (argc > 1 && (!strcmp(argv[1], "--syntax-metadata")
+  if (argc > 1 && (!strcmp(argv[1], "--syntax-metadata") ||
+                   !strcmp(argv[1], "--scalar-ir-v1")
 #if defined(HAVE_UNISTD_H) && !defined(__DJGPP__)
                    || !strcmp(argv[1], "--syntax-metadata-private")
 #endif
@@ -2926,6 +2984,7 @@ int main(int argc, char *argv[])
       fprintf(stderr, "Usage: ick --syntax-metadata <file.i>\n");
       return EXIT_FAILURE;
     }
+    scalar_ir = !strcmp(argv[1], "--scalar-ir-v1");
     syntax_metadata = true;
     nocompilerbug = true;
     useickec = true;
@@ -3119,6 +3178,7 @@ int main(int argc, char *argv[])
 
       /* Check if we should auto add the system library. */
       check_syslib(buf2, sizeof buf2, &needsyslib, argv[0], ick_sysdir);
+      if (scalar_ir) return emit_scalar_ir();
       if (syntax_metadata) return emit_syntax_metadata();
 
       /*
